@@ -214,6 +214,7 @@ def create_region(
         # And Isles Medals locations aren't real unless the setting is enabled.
         if region_name == "DKIslesMedals" and not IsItemSelected(logic_holder.settings.cb_rando_enabled, logic_holder.settings.cb_rando_list_selected, Levels.DKIsles):
             location_logics = []
+        banned_balloon_locations = set(logic_holder.settings.getBannedBalloonLocations())
         for location_logic in location_logics:
             location_obj = logic_holder.spoiler.LocationList[location_logic.id]
 
@@ -234,6 +235,8 @@ def create_region(
                 case Types.Balloon:
                     if Types.Balloon not in logic_holder.settings.shuffled_location_types:
                         should_skip = True
+                    elif location_logic.id in banned_balloon_locations:
+                        should_skip = True
                 case Types.Shop:
                     if location_obj.kong == Kongs.any:
                         if (not hasattr(multiworld, "generation_is_fake")) and location_logic.id not in logic_holder.available_shared_shops:
@@ -243,7 +246,7 @@ def create_region(
                         if (not hasattr(multiworld, "generation_is_fake")) and vendor_level_key in logic_holder.shared_shop_vendors:
                             should_skip = True
                 case Types.EnemyPhoto:
-                    if logic_holder.settings.win_condition_item != WinConditionComplex.krem_kapture:
+                    if not logic_holder.settings.HasWinRequirement(WinConditionComplex.krem_kapture):
                         should_skip = True
                 case Types.Hint:
                     if Types.Hint not in logic_holder.settings.shuffled_location_types:
@@ -255,7 +258,32 @@ def create_region(
                     should_skip = True
                 elif not logic_holder.checkFastCheck(FasterChecksSelected.factory_arcade_round_1) and region_name == "FactoryBaboonBlast":
                     should_skip = True
+                    continue
+            # Starting move locations may be shuffled but their locations are not relevant ever due to item placement restrictions
+            if location_obj.type in (Types.TrainingBarrel, Types.PreGivenMove):
+                continue
+            # Dropsanity would otherwise flood the world with irrelevant locked locations, greatly slowing seed gen
+            if location_obj.type == Types.Enemies and Types.Enemies not in logic_holder.settings.shuffled_location_types:
+                continue
+            # Skip shared shops that are not in the available pool
+            if location_obj.type == Types.Shop and location_obj.kong == Kongs.any:
+                if (not hasattr(multiworld, "generation_is_fake")) and location_logic.id not in logic_holder.available_shared_shops:
+                    continue
 
+            # Skip individual Kong shops if their vendor/level has a shared shop
+            if location_obj.type == Types.Shop and location_obj.kong != Kongs.any:
+                vendor_level_key = (location_obj.level, location_obj.vendor)
+                if (not hasattr(multiworld, "generation_is_fake")) and vendor_level_key in logic_holder.shared_shop_vendors:
+                    continue
+            # Skip enemy photos if the win condition is not Krem Kapture.
+            if location_obj.type == Types.EnemyPhoto and logic_holder.settings.win_condition_item != WinConditionComplex.krem_kapture:
+                continue
+            # Skip hint locations if hints are not in the pool
+            if location_obj.type == Types.Hint and Types.Hint not in logic_holder.settings.shuffled_location_types:
+                continue
+            # Skip half medals if half medals are not in the pool
+            if location_obj.type == Types.HalfMedal and Types.HalfMedal not in logic_holder.settings.shuffled_location_types:
+                continue
             # Skip locations marked as inaccessible by smaller shops
             if hasattr(location_obj, "smallerShopsInaccessible") and location_obj.smallerShopsInaccessible and logic_holder.settings.smaller_shops:
                 should_skip = True
@@ -312,7 +340,7 @@ def create_region(
                             add_rule(location, lambda state, player=player, location_logic=location_logic: canDoBonusBarrel(state, player, location_logic))
 
             # Create bonus token location if needed
-            if logic_holder.settings.win_condition_item in (WinConditionComplex.req_bonuses, WinConditionComplex.krools_challenge):
+            if logic_holder.settings.HasWinRequirement(WinConditionComplex.req_bonuses) or logic_holder.settings.HasWinRequirement(WinConditionComplex.krools_challenge):
                 should_create_token = False
                 match location_logic.bonusBarrel:
                     case MinigameType.BonusBarrel:
@@ -346,7 +374,9 @@ def create_region(
                     add_item_rule(location, lambda item: not (item.player == player and "Blueprint" in item.name))
 
             # Add boss defeated token if needed
-            if location_obj.type == Types.Key and logic_holder.settings.win_condition_item in (WinConditionComplex.req_bosses, WinConditionComplex.krools_challenge):
+            if location_obj.type == Types.Key and (
+                logic_holder.settings.HasWinRequirement(WinConditionComplex.req_bosses) or logic_holder.settings.HasWinRequirement(WinConditionComplex.krools_challenge)
+            ):
                 token_location = DK64Location(player, location_obj.name + " Token", None, new_region)
                 set_rule(token_location, lambda state, player=player, location_logic=location_logic: hasDK64RLocation(state, player, location_logic))
                 token_location.place_locked_item(DK64Item("Boss Defeated", ItemClassification.progression_skip_balancing, None, player))

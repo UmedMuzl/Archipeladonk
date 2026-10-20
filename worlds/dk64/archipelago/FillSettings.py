@@ -296,6 +296,7 @@ def get_default_settings() -> dict[str, Any]:
         "shuffle_shops": False,
         "smaller_shops": False,
         "spoiler_hints": SpoilerHints.off,
+        "spoiler_include_blocker_info": False,
         "spoiler_include_level_order": False,
         "spoiler_include_woth_count": False,
         "starting_keys_list_selected": [],
@@ -359,6 +360,7 @@ def handle_fake_generation_settings(settings: Settings, multiworld: MultiWorld) 
                 for level, value in enumerate(passthrough["MedalCBRequirementLevel"]):
                     settings.medal_cb_req_level[Levels(level)] = int(value)
 
+                settings.half_medal_percentage = passthrough["HalfMedalPercentage"]
                 settings.mermaid_gb_pearls = passthrough["MermaidPearls"]
                 settings.BossBananas = passthrough["BossBananas"]
                 settings.boss_maps = passthrough["BossMaps"]
@@ -455,6 +457,7 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     settings_dict["shuffle_helm_location"] = options.shuffle_helm_level_order.value
     settings_dict["mermaid_gb_pearls"] = options.pearls_required_for_mermaid.value
     settings_dict["cb_medal_behavior_new"] = options.medal_distribution.value
+    settings_dict["half_medal_percentage"] = options.half_medal_percentage.value
     settings_dict["smaller_shops"] = options.smaller_shops.value and not hasattr(multiworld, "generation_is_fake")
     settings_dict["puzzle_rando_difficulty"] = options.puzzle_rando.value
     if options.enable_cutscenes.value:
@@ -680,6 +683,10 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
             settings_dict["dk_portal_location_rando_v2"] = DKPortalRando.main_only
         case DKPortalLocationRando.option_all:
             settings_dict["dk_portal_location_rando_v2"] = DKPortalRando.on
+        case DKPortalLocationRando.option_main_only_underwater:
+            settings_dict["dk_portal_location_rando_v2"] = DKPortalRando.main_only_underwater
+        case DKPortalLocationRando.option_all_underwater:
+            settings_dict["dk_portal_location_rando_v2"] = DKPortalRando.on_underwater
     _kong_value_map = {
         "donkey": SwitchsanityKong.donkey,
         "diddy": SwitchsanityKong.diddy,
@@ -957,10 +964,13 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     settings_dict["coin_door_item"] = HelmDoorItem(options.coin_door_item.value)
     coin_item_key = door_item_to_key.get(settings_dict["coin_door_item"])
     settings_dict["coin_door_item_count"] = options.helm_door_item_count.value.get(coin_item_key, 1) if coin_item_key else 1
-    if hasattr(multiworld, "generation_is_fake") and hasattr(multiworld, "re_gen_passthrough") and "Donkey Kong 64" in multiworld.re_gen_passthrough:
-        passthrough = multiworld.re_gen_passthrough["Donkey Kong 64"]
-        settings_dict["bonus_barrel_auto_complete"] = passthrough["Autocomplete"]
-        settings_dict["helm_room_bonus_count"] = HelmBonuses(passthrough["HelmBarrelCount"])
+
+    if hasattr(multiworld, "generation_is_fake"):
+        if hasattr(multiworld, "re_gen_passthrough"):
+            if "Donkey Kong 64" in multiworld.re_gen_passthrough:
+                passthrough = multiworld.re_gen_passthrough["Donkey Kong 64"]
+                settings_dict["bonus_barrel_auto_complete"] = passthrough["Autocomplete"]
+                settings_dict["helm_room_bonus_count"] = HelmBonuses(passthrough["HelmBarrelCount"])
 
     # Handle fake generation keys if needed
     if hasattr(multiworld, "generation_is_fake"):

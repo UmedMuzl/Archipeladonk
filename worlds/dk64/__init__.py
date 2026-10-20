@@ -78,6 +78,7 @@ if baseclasses_loaded:
         ShuffleLoadingZones,
         TricksSelected,
         SlamRequirement,
+        SettingsMap,
     )
     from randomizer.Enums.Switches import Switches
     from randomizer.Enums.SwitchTypes import SwitchType
@@ -675,8 +676,9 @@ if baseclasses_loaded:
             # Apply seed group settings and create group random if using a custom seed group BEFORE fillsettings
             self.group_random = None
             self.original_random = None
-            if world.options.loading_zone_rando.value != LoadingZoneRando.option_no:
-                if self.options.loading_zone_rando.value not in LoadingZoneRando.options.values():
+            if self.options.loading_zone_rando.value != LoadingZoneRando.option_no:
+                # Only apply seed group settings for custom string values, not standard numeric options
+                if isinstance(self.options.loading_zone_rando.value, str):
                     group = self.options.loading_zone_rando.value
                     if group in self.seed_groups:
                         # Override player's options with seed group settings
@@ -687,22 +689,21 @@ if baseclasses_loaded:
                         self.options.maximize_level8_blocker.value = int(self.seed_groups[group]["maximize_helm_blocker"])
                         self.options.level_blockers.value = self.seed_groups[group]["level_blockers"]
 
-                        # Apply synchronized logic and glitch settings
-                        self.options.logic_type.value = self.seed_groups[group]["logic_type"]
-                        self.options.tricks_selected.value = list(self.seed_groups[group]["tricks_selected"])
-                        self.options.glitches_selected.value = list(self.seed_groups[group]["glitches_selected"])
-
                         # Create group random for LZR seed synchronization and replace self.random
+                        combined_seed = f"{self.multiworld.seed}_{group}"
+                        from hashlib import sha256
+
+                        seed_hash = int(sha256(combined_seed.encode()).hexdigest()[:16], 16)
                         from random import Random
 
-                        self.group_random = Random(group)
+                        self.group_random = Random(seed_hash)
                         self.original_random = self.random
                         self.random = self.group_random
 
             # Use the fillsettings function to configure all settings
             settings = fillsettings(self.options, self.multiworld, self.random)
             # Enable entrance randomization if the option is set (any value other than no/off/false/0)
-            if world.options.loading_zone_rando.value != LoadingZoneRando.option_no:
+            if self.options.loading_zone_rando.value != LoadingZoneRando.option_no:
                 settings.level_randomization = LevelRandomization.loadingzone
                 settings.shuffle_loading_zones = ShuffleLoadingZones.all
             else:
@@ -765,7 +766,6 @@ if baseclasses_loaded:
                     if not hasattr(self.multiworld, "generation_is_fake"):
                         ShuffleExits.ExitShuffle(self.spoiler, skip_verification=True)
                     self.spoiler.UpdateExits()
-                # else: LZR shuffling happens in connect_entrances()
 
             # Repopulate any spoiler-related stuff at this point from slot data
             if hasattr(self.multiworld, "generation_is_fake"):
@@ -1373,7 +1373,16 @@ if baseclasses_loaded:
                     return list(obj)
                 raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
-            current_settings = {key: getattr(spoiler.settings, key, value) for key, value in spoiler.settings.form_data.items()}
+            def embedded_value(key, original):
+                current = getattr(spoiler.settings, key, original)
+                expected = SettingsMap.get(key)
+                if expected is not None:
+                    values = current if isinstance(current, (list, tuple, set, frozenset)) else [current]
+                    if any(isinstance(v, enum.Enum) and not isinstance(v, expected) for v in values):
+                        return original
+                return current
+
+            current_settings = {key: embedded_value(key, value) for key, value in spoiler.settings.form_data.items()}
             settings_json = json.dumps(current_settings, default=_settings_default)
 
             # Zip all the data into a single file.
@@ -1462,6 +1471,7 @@ if baseclasses_loaded:
                 "ring_link": self.options.ring_link.value,
                 "tag_link": self.options.tag_link.value,
                 "trap_link": self.options.trap_link.value,
+                "damage_link": self.options.damage_link.value,
                 "receive_notifications": self.options.receive_notifications.value,
                 "LevelOrder": ", ".join([level.name for order, level in self.spoiler.settings.level_order.items()]),
                 "StartingKongs": ", ".join([kong.name for kong in self.spoiler.settings.starting_kong_list]),
@@ -1530,6 +1540,7 @@ if baseclasses_loaded:
                 "StartingMovePool5": list(self.options.starting_move_pool_5.value),
                 "StartingMovePool5Count": self.options.starting_move_pool_5_count.value,
                 "Version": self.ap_version,
+                "seed_hash": list(self.spoiler.settings.seed_hash),
                 "EnemyData": (
                     {
                         location_id.name: {"map": enemy_loc.map.name, "enemy": enemy_loc.enemy.name}
@@ -1539,6 +1550,8 @@ if baseclasses_loaded:
                     if "dropsanity" in self.options.item_pool
                     else {}
                 ),
+                "Shopkeepers": "shopkeepers" in self.options.item_pool,
+                "HalfMedalPercentage": self.spoiler.settings.half_medal_percentage,
                 "MinigameData": ({location_id.name: minigame_data.minigame.name for location_id, minigame_data in self.spoiler.shuffled_barrel_data.items()}),
                 "Autocomplete": self.options.auto_complete_bonus_barrels.value,
                 "HelmBarrelCount": self.options.helm_room_bonus_count.value,
@@ -1966,6 +1979,7 @@ if baseclasses_loaded:
             relevant_data["StartingKongs"] = [Kongs[kong] for kong in starting_kongs]
             relevant_data["MedalCBRequirement"] = medal_cb_req
             relevant_data["MedalCBRequirementLevel"] = medal_cb_requirement_level
+            relevant_data["HalfMedalPercentage"] = slot_data.get("HalfMedalPercentage", 50)
             relevant_data["FairyRequirement"] = fairy_req
             relevant_data["MermaidPearls"] = pearl_req
             relevant_data["JetpacReq"] = jetpac_req

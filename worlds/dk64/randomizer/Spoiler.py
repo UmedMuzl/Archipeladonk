@@ -372,6 +372,7 @@ class Spoiler:
         settings["Randomize Pickups"] = self.settings.randomize_pickups
         settings["Randomize Patches"] = self.settings.random_patches
         settings["Randomize Crates"] = self.settings.random_crates
+        settings["Seasonal Crate Shuffle"] = self.settings.season5_crate_rando
         settings["Randomize CB Locations"] = self.settings.cb_rando_enabled
         settings["Randomize Coin Locations"] = self.settings.coin_rando
         settings["Randomize Shop Locations"] = self.settings.shuffle_shops
@@ -380,6 +381,7 @@ class Spoiler:
         settings["Randomize Battle Arenas"] = self.settings.crown_placement_rando
         settings["Vanilla Door Shuffle"] = self.settings.vanilla_door_rando
         settings["Dos' Doors"] = self.settings.dos_door_rando
+        settings["Seasonal Door Shuffle"] = self.settings.season5_door_rando
         settings["Randomize Wrinkly Doors"] = self.settings.wrinkly_location_rando
         settings["Randomize T&S Portals"] = self.settings.tns_location_rando
         settings["Puzzle Randomization"] = self.settings.puzzle_rando_difficulty.name
@@ -394,7 +396,7 @@ class Spoiler:
         settings["Banana port Location Shuffle"] = self.settings.bananaport_placement_rando.name
         settings["Activated Warps"] = self.settings.activate_all_bananaports.name
         settings["Smaller Shops"] = self.settings.smaller_shops
-        settings["Irondonk"] = self.settings.perma_death
+        settings["Wipe file on death"] = self.settings.perma_death
         settings["Disable Tag Barrels"] = self.settings.disable_tag_barrels
         settings["Ice Trap Frequency"] = self.settings.ice_trap_frequency.name
         settings["Ice Traps Damage Player"] = self.settings.ice_traps_damage
@@ -435,6 +437,13 @@ class Spoiler:
                 WinConditionComplex.req_bean: "Acquire the Bean",
                 WinConditionComplex.krools_challenge: "Beat K. Rool's Challenge",
                 WinConditionComplex.kill_the_rabbit: "Kill the Rabbit",
+                WinConditionComplex.mech_fish: "Mech Fish Check",
+                WinConditionComplex.arcade: "Arcade Round 2 Check",
+                WinConditionComplex.jetpac: "Jetpac Check",
+                WinConditionComplex.bad_hit_detection_man: "Toy Monster Check",
+                WinConditionComplex.rareware_gb_check: "Rareware GB Check",
+                WinConditionComplex.blast_courses: f"{wc_count} Blast Course{'s' if wc_count != 1 else ''}",
+                WinConditionComplex.tasks: f"{wc_count} Task{'s' if wc_count != 1 else ''}",
                 WinConditionComplex.req_bp: f"{wc_count} Blueprint{'s' if wc_count != 1 else ''}",
                 WinConditionComplex.req_companycoins: f"{wc_count} Company Coin{'s' if wc_count != 1 else ''}",
                 WinConditionComplex.req_crown: f"{wc_count} Crown{'s' if wc_count != 1 else ''}",
@@ -458,6 +467,9 @@ class Spoiler:
         if self.settings.progressive_hint_item != ProgressiveHintItem.off:
             settings["Progressive Hint Item"] = self.settings.progressive_hint_item.name
             settings["Progressive Hint Cap"] = int(self.settings.progressive_hint_count)
+        if self.settings.hint_door_item != ProgressiveHintItem.off:
+            settings["Hint Door Item"] = self.settings.hint_door_item.name
+            settings["Hint Door Item Cap"] = int(self.settings.hint_door_item_count)
         settings["Dim Solved Hints"] = self.settings.dim_solved_hints
         settings["No Joke Hints"] = self.settings.serious_hints
         settings["Item Reward Previews"] = self.settings.item_reward_previews
@@ -470,18 +482,18 @@ class Spoiler:
         settings["Crown Enemy Rando"] = self.settings.crown_enemy_difficulty.name
         if self.settings.helm_hurry:
             settings["Game Mode"] = "Helm Hurry"
-        humanspoiler["Settings"] = settings
-        humanspoiler["Randomizer Version"] = self.settings.version
-        humanspoiler["Generation Branch"] = self.settings.branch
-        humanspoiler["Cosmetics"] = {}
         if self.settings.spoiler_hints != SpoilerHints.off:
+            humanspoiler["Spoiler Hints"] = self.level_spoiler_human_readable
             humanspoiler["Spoiler Hints Data"] = {}
             for key in self.level_spoiler.keys():
                 if key == "point_spread":
                     humanspoiler["Spoiler Hints Data"][key] = json.dumps(self.level_spoiler[key])
                 else:
                     humanspoiler["Spoiler Hints Data"][key] = self.level_spoiler[key].toCleanJSON()
-            humanspoiler["Spoiler Hints"] = self.level_spoiler_human_readable
+        humanspoiler["Settings"] = settings
+        humanspoiler["Randomizer Version"] = self.settings.version
+        humanspoiler["Generation Branch"] = self.settings.branch
+        humanspoiler["Cosmetics"] = {}
         humanspoiler["Requirements"] = {}
         if self.settings.random_starting_region_new != RandomStartingRegion.off:
             humanspoiler["Game Start"] = {}
@@ -684,7 +696,7 @@ class Spoiler:
                 price = ""
                 if location.item in ProgressiveMoves.keys():
                     if location.item == Items.ProgressiveSlam:
-                        price = f"{self.settings.prices[Items.ProgressiveSlam][0]}->{self.settings.prices[Items.ProgressiveSlam][1]}"
+                        price = f"{self.settings.prices[Items.ProgressiveSlam][0]}->{self.settings.prices[Items.ProgressiveSlam][1]}->{self.settings.prices[Items.ProgressiveSlam][2]}"
                     elif location.item == Items.ProgressiveAmmoBelt:
                         price = f"{self.settings.prices[Items.ProgressiveAmmoBelt][0]}->{self.settings.prices[Items.ProgressiveAmmoBelt][1]}"
                     elif location.item == Items.ProgressiveInstrumentUpgrade:
@@ -1023,7 +1035,7 @@ class Spoiler:
                 path_dict[path_location.name] = path_item.name
             phase_name = boss_map_names.get(map_id, Maps(map_id).name)
             humanspoiler["WotH Paths"][phase_name] = path_dict
-        if self.settings.win_condition_item == WinConditionComplex.dk_rap_items:
+        if self.settings.HasWinRequirement(WinConditionComplex.dk_rap_items):
             for verse_name, path in self.rap_win_con_paths.items():
                 path_dict = {}
                 for path_loc_id in path:
@@ -1149,7 +1161,7 @@ class Spoiler:
                 continue
             text = x
             if Types.HalfMedal in self.settings.shuffled_location_types:  # Half Medals
-                text = f"{x} ({max(1, int(x >> 1))})"
+                text = f"{x} ({max(1, int(x * (self.settings.half_medal_percentage / 100)))})"
             humanspoiler["Medal CB Requirements"][levels[xi]] = text
 
         if len(self.microhints) > 0:
@@ -1409,12 +1421,13 @@ class Spoiler:
             WinConditionComplex.req_rainbowcoin: [Types.RainbowCoin, Types.FillerRainbowCoin],
         }
         # Win condition items are more important than GBs but less than moves
-        if self.settings.win_condition_item in win_con_type_table:
-            if ItemList[location.item].type in win_con_type_table[self.settings.win_condition_item]:
-                return 10
-            if self.settings.win_condition_item == WinConditionComplex.req_companycoins:
-                if ItemList[location.item].type == Types.RarewareCoin:
+        for win_con in win_con_type_table:
+            if self.settings.HasWinRequirement(win_con):
+                if ItemList[location.item].type in win_con_type_table[win_con]:
                     return 10
+                if self.settings.HasWinRequirement(WinConditionComplex.req_companycoins):
+                    if ItemList[location.item].type == Types.RarewareCoin:
+                        return 10
         # Kongs are most the single most important thing and should be at the top of spheres
         if ItemList[location.item].type == Types.Kong:
             return 0

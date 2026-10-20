@@ -38,6 +38,7 @@ from randomizer.Enums.Settings import (
     LogicType,
     MinigameBarrels,
     MoveRando,
+    PauseHintSetting,
     ProgressiveHintItem,
     RandomPrices,
     RandomStartingRegion,
@@ -57,6 +58,7 @@ from randomizer.Enums.Switches import Switches
 from randomizer.Enums.Types import Types, BarrierItems
 from randomizer.Lists.CustomLocations import resetCustomLocations
 from randomizer.Enums.Maps import Maps
+from randomizer.Enums.Collectibles import Collectibles
 from randomizer.Lists.Item import ItemList
 from randomizer.Lists.Location import SharedMoveLocations, SharedShopLocations
 from randomizer.Lists.Minigame import BarrelMetaData, MinigameRequirements
@@ -74,8 +76,9 @@ from randomizer.ShuffleCBs import ShuffleCBs
 from randomizer.ShuffleCoins import ShuffleCoins, shuffleRaceCoins
 from randomizer.ShuffleCrates import ShuffleMelonCrates
 from randomizer.ShuffleCrowns import ShuffleCrowns
-from randomizer.ShuffleDoors import SetProgressiveHintDoorLogic, ShuffleDoors, ShuffleVanillaDoors, UpdateDoorLevels
+from randomizer.ShuffleDoors import SetProgressiveHintDoorLogic, ShuffleDoors, ShuffleSpecificDoors, UpdateDoorLevels
 from randomizer.ShuffleShip import ShuffleShip
+from randomizer.ShuffleDoors import SetProgressiveHintDoorLogic, ShuffleDoors, ShuffleSpecificDoors, UpdateDoorLevels
 from randomizer.ShuffleFairies import ShuffleFairyLocations
 from randomizer.ShuffleItems import ShuffleItems
 from randomizer.ShuffleKasplats import (
@@ -377,7 +380,12 @@ def GetAccessibleLocations(
                 # Check accessibility for collectibles
                 if region.id in spoiler.CollectibleRegions.keys():
                     for collectible in spoiler.CollectibleRegions[region.id]:
-                        if not collectible.added and collectible.kong in (kong, Kongs.any) and collectible.enabled and collectible.logic(spoiler.LogicVariables):
+                        if (
+                            not collectible.added
+                            and (collectible.kong in (kong, Kongs.any) or (spoiler.settings.free_trade_cbs and collectible.type in (Collectibles.banana, Collectibles.bunch)))
+                            and collectible.enabled
+                            and collectible.logic(spoiler.LogicVariables)
+                        ):
                             spoiler.LogicVariables.AddCollectible(collectible, region.level)
                 # Check accessibility for each location in this region
 
@@ -492,7 +500,7 @@ def GetAccessibleLocations(
                         region_list_dest.nightAccess[kong] = True
 
                 # Deathwarps currently send to the vanilla destination
-                if region.deathwarp and not settings.perma_death and not settings.wipe_file_on_death:
+                if region.deathwarp and not settings.perma_death:
                     destination = region.deathwarp.dest
                     # If a region is accessible through this exit and has not yet been added, add it to the queue to be visited eventually
                     if destination not in kongAccessibleRegions[kong] and region.deathwarp.logic(spoiler.LogicVariables):
@@ -618,7 +626,7 @@ def VerifyMinimalLogic(spoiler: Spoiler) -> bool:
             return False
 
         # Camera cannot be on a fairy if krem kap is the win con
-        if spoiler.settings.win_condition_item == WinConditionComplex.krem_kapture:
+        if spoiler.settings.HasWinRequirement(WinConditionComplex.krem_kapture):
             if data.type == Types.Fairy and data.item in (Items.Camera, Items.CameraAndShockwave):
                 print(f"Placement invalid: Camera is on a fairy location at {data.name} with a krem kap win condition")
                 return False
@@ -974,7 +982,7 @@ def ParePlaythrough(spoiler: Spoiler, PlaythroughLocations: List[Sphere]) -> Non
 # Don't prune the Bean if it's the win condition. We can make sure it isn't directly hinted later if it isn't shuffled.
 def IsBeanLocWithBeanWincon(spoiler: Spoiler, loc: Locations) -> bool:
     """Check for bean win con with a check for if it is shuffled."""
-    return spoiler.settings.win_condition_item == WinConditionComplex.req_bean and ItemList[spoiler.LocationList[loc].item].type == Types.Bean
+    return spoiler.settings.HasWinRequirement(WinConditionComplex.req_bean) and ItemList[spoiler.LocationList[loc].item].type == Types.Bean
 
 
 def PareWoth(spoiler: Spoiler, PlaythroughLocations: List[Sphere]) -> List[Union[Locations, int]]:
@@ -1048,7 +1056,7 @@ def checkCommonBarriers(settings: Settings, target_item: BarrierItems, target_wi
         return True
     if target_item in settings.BLockerEntryItems:
         return True
-    return settings.win_condition_item == target_win_con
+    return settings.HasWinRequirement(target_win_con)
 
 
 def IdentifyMajorItems(spoiler: Spoiler) -> List[Locations]:
@@ -1212,7 +1220,7 @@ def CalculateWothPaths(spoiler: Spoiler, WothLocations: List[Union[Locations, in
         for phase in spoiler.settings.krool_order:
             spoiler.krool_paths[phase] = []
     # If the Rabbit is the win condition, prepare a path for him.
-    if spoiler.settings.win_condition_item == WinConditionComplex.kill_the_rabbit:
+    if spoiler.settings.HasWinRequirement(WinConditionComplex.kill_the_rabbit):
         spoiler.rabbit_path = []
     for locationId in ordered_interesting_locations:
         # Remove the item from the location
@@ -1253,10 +1261,10 @@ def CalculateWothPaths(spoiler: Spoiler, WothLocations: List[Union[Locations, in
             for map_id in final_boss_associated_event:
                 if map_id in spoiler.settings.krool_order and final_boss_associated_event[map_id] not in spoiler.LogicVariables.Events:
                     spoiler.krool_paths[map_id].append(locationId)
-        if spoiler.settings.win_condition_item == WinConditionComplex.kill_the_rabbit:
+        if spoiler.settings.HasWinRequirement(WinConditionComplex.kill_the_rabbit):
             if Events.KilledRabbit not in spoiler.LogicVariables.Events:
                 spoiler.rabbit_path.append(locationId)
-        elif spoiler.settings.win_condition_item == WinConditionComplex.dk_rap_items:
+        elif spoiler.settings.HasWinRequirement(WinConditionComplex.dk_rap_items):
             rap_assoc_name = {
                 "Donkey Verse": Events.DonkeyVerse,
                 "Diddy Verse": Events.DiddyVerse,
@@ -2056,6 +2064,8 @@ def PlaceItems(
     """Places items using given algorithm."""
     if ownedItems is None:
         ownedItems = []
+    if itemsToPlace is None or len(itemsToPlace) == 0:
+        return 0
     # Always use random fill with no logic
     if spoiler.settings.logic_type in (LogicType.nologic, LogicType.minimal):
         algorithm = FillAlgorithm.random
@@ -2677,6 +2687,28 @@ def Fill(spoiler: Spoiler) -> None:
         for item in preplaced_items:
             if item in hintItemsToBePlaced:
                 hintItemsToBePlaced.remove(item)
+        # We can do special things if there's exactly 1-to-1 location for each hint (no plandos allowed!)
+        if len(spoiler.settings.valid_locations[Types.Hint]) == 35 and len(hintItemsToBePlaced) == 35:
+            # And if hints can only go on one location type...
+            locationTypes = set()
+            # And if all of those locations are empty...
+            allLocationsAreEmpty = True
+            for loc in spoiler.settings.valid_locations[Types.Hint]:
+                locationTypes.add(spoiler.LocationList[loc].type)
+                allLocationsAreEmpty = allLocationsAreEmpty and spoiler.LocationList[loc].item is None and not spoiler.LocationList[loc].inaccessible
+            if len(locationTypes) == 1 and allLocationsAreEmpty:
+                # And that location type neatly conforms to Kong + Level pairings...
+                # Currently only hints, but Blueprints could be negotiated later if we don't mind Isles Kasplats being empty
+                hintLocationType = locationTypes.pop()
+                if hintLocationType in [Types.Medal, Types.HalfMedal]:  # Skip Types.Hint here cause hints on doors will play nice naturally
+                    # Then we can fill hints more aesthetically by matching the item's Kong and level to the location's Kong and level
+                    for location in spoiler.settings.valid_locations[Types.Hint]:
+                        # Because hints are grouped conveniently like this, we can do some quick math to find what hint item should be placed in this location.
+                        hintToPlace = Items.JapesDonkeyHint
+                        hintToPlace += spoiler.LocationList[location].kong
+                        hintToPlace += 5 * spoiler.LocationList[location].level
+                        spoiler.LocationList[location].PlaceItem(spoiler, hintToPlace)
+                    hintItemsToBePlaced = []  # Clear this so we skip the normal fill
         hintsUnplaced = PlaceItems(spoiler, FillAlgorithm.careful_random, hintItemsToBePlaced, [])
         if hintsUnplaced > 0:
             raise Ex.ItemPlacementException(f"Unable to find all locations during the fill. Couldn't place {hintsUnplaced} hints")
@@ -3559,6 +3591,9 @@ def SetNewProgressionRequirementsUnordered(spoiler: Spoiler) -> None:
         BLOCKER_MIN = 0.6
         BLOCKER_MAX = 0.95
 
+    # Prep the costs of what will be the hint door costs (if they are locked by items)
+    linear_cost_requirements = [int((x + 1) * (settings.hint_door_item_count / 7)) for x in range(7)]
+
     # Before doing anything else, determine how many GBs we can access without entering any levels
     # This is likely to be 1, but depending on the settings there are pretty good odds more are available
     BlockAccessToLevel(settings, 0)
@@ -3706,6 +3741,13 @@ def SetNewProgressionRequirementsUnordered(spoiler: Spoiler) -> None:
                 assorted_random_values.sort()
                 settings.BLockerEntryCount[nextLevelToBeat] = min(progression_roll, assorted_random_values[len(levelsProgressed)])
         levelsProgressed.append(nextLevelToBeat)
+
+        # If our hint doors are locked by items, we can reduce the cost of this level's doors now (assuming it has doors)
+        if settings.hint_door_item != ProgressiveHintItem.off and nextLevelToBeat != Levels.HideoutHelm:
+            numberOfLevelsProgressed = len(levelsProgressed) - 1
+            if Levels.HideoutHelm in levelsProgressed:
+                numberOfLevelsProgressed -= 1
+            settings.hint_door_item_counts_level[nextLevelToBeat] = linear_cost_requirements[numberOfLevelsProgressed]
 
         # Determine the Kong, GB, and Move accessibility from this level
         # If we get keys (and thus level progression) from the boss...
@@ -4005,7 +4047,7 @@ def BlockCompletionOfLevelSet(settings: Settings, lockedLevels):
 
 def HandleArchipelagoBLockers(settings: Settings) -> None:
     """Handle chaos locker logic for Archipelago."""
-    # Only process if we're using chaos lockers
+    # Only process if we're using chaos lockers and this isn't UT
     if (not hasattr(settings, "is_ut_generation")) and settings.blocker_selection_behavior == BLockerSetting.chaos:
         # Handle helm blocker maximization for chaos lockers
         if settings.maximize_helm_blocker:
@@ -4098,11 +4140,9 @@ def ShuffleMisc(spoiler: Spoiler) -> None:
         spoiler.human_warps = port_human_replacements
     if spoiler.settings.progressive_hint_item != ProgressiveHintItem.off:
         SetProgressiveHintDoorLogic(spoiler)
-    # T&S and Wrinkly Door Shuffle
-    if spoiler.settings.vanilla_door_rando:  # Includes Dos' Doors
-        ShuffleVanillaDoors(spoiler)
-        if spoiler.settings.dk_portal_location_rando_v2 != DKPortalRando.off:
-            ShuffleDoors(spoiler, True)
+    # T&S/Wrinkly/DK Door Shuffle
+    if spoiler.settings.vanilla_door_rando or spoiler.settings.season5_door_rando:  # Any door shuffle that isn't completely random should go in here
+        ShuffleSpecificDoors(spoiler)
     elif (
         spoiler.settings.wrinkly_location_rando
         or spoiler.settings.tns_location_rando
@@ -4110,7 +4150,7 @@ def ShuffleMisc(spoiler: Spoiler) -> None:
         or spoiler.settings.dk_portal_location_rando_v2 != DKPortalRando.off
         or (spoiler.settings.progressive_hint_item != ProgressiveHintItem.off and Types.Hint in spoiler.settings.shuffled_location_types)
     ):
-        ShuffleDoors(spoiler, False)
+        ShuffleDoors(spoiler)
     if Types.Hint in spoiler.settings.shuffled_location_types:
         UpdateDoorLevels(spoiler)
     # Handle Crown Placement
@@ -4350,7 +4390,7 @@ def CheckForIncompatibleSettings(settings: Settings) -> None:
         if settings.no_consumable_upgrades and not settings.start_with_3rd_melon:
             found_incompatibilities += "Cannot turn on 'Water is Lava' without access to 3 Melons of health. "
     if IsDDMSSelected(settings.hard_mode_selected, HardModeSelected.angry_caves):
-        if settings.perma_death or settings.wipe_file_on_death:
+        if settings.perma_death:
             if settings.damage_amount == DamageAmount.quad or settings.damage_amount == DamageAmount.ohko:
                 found_incompatibilities += "Cannot turn on 'Angry Caves' with a damage modifier higher than double damage with Irondonk enabled. "
     trap_weights = [
@@ -4477,6 +4517,12 @@ def CheckForIncompatibleSettings(settings: Settings) -> None:
         found_incompatibilities += "No non-K Rool bosses selected with K. Rool banned from T&S. "
     if settings.krool_in_boss_pool_v2 != KroolInBossPool.full_shuffle and len([x for x in settings.bosses_selected if x in krool_maps]) == 0:
         found_incompatibilities += "No K Rool bosses selected with regular bosses banned from final boss sequence. "
+    if settings.pause_hints_setting == PauseHintSetting.off:
+        # Check for any settings which would require the pause hint screen
+        if settings.progressive_hint_item != ProgressiveHintItem.off:
+            found_incompatibilities += "Progressive hints cannot be enabled if pause screen hint display is turned off. "
+        if Types.Hint in settings.shuffled_location_types:
+            found_incompatibilities += "Hints cannot be in the item pool if pause screen hint display is turned off. "
     if found_incompatibilities != "":
         raise Ex.SettingsIncompatibleException(found_incompatibilities)
 

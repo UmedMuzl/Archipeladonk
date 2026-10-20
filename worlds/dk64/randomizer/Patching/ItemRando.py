@@ -977,7 +977,11 @@ def place_randomized_items(spoiler, ROM_COPY: LocalROM):
                     else:
                         obj_index = getPropFromItem(item.new_item, item.new_type)
                         ROM_COPY.writeMultipleBytes(obj_index, 2)
-                        ROM_COPY.writeMultipleBytes(0, 2)
+                        item_type = item.new_type
+                        if item_type is None:
+                            item_type = Types.NoItem
+                        item_db_entry = getItemDBEntry(item_type)
+                        ROM_COPY.writeMultipleBytes(int(item_db_entry.scale * 100), 2)
                     ROM_COPY.writeMultipleBytes(item_properties.response_type, 1)
                     ROM_COPY.writeMultipleBytes(item_properties.level, 1)
                     ROM_COPY.writeMultipleBytes(item_properties.kong, 1)
@@ -1070,6 +1074,14 @@ def place_randomized_items(spoiler, ROM_COPY: LocalROM):
                         ROM_COPY.writeMultipleBytes(actor_index, 2)
                         ROM_COPY.writeMultipleBytes(item_properties.level, 1)
                         ROM_COPY.writeMultipleBytes(item_properties.kong, 1)
+                        item_type = item.new_type
+                        if item_type is None:
+                            item_type = Types.NoItem
+                        item_db_entry = getItemDBEntry(item_type)
+                        index = item_db_entry.index_getter(item.new_item)
+                        m2_obj = item_db_entry.model_two_index[index]
+                        ROM_COPY.writeMultipleBytes(m2_obj, 2)
+                        ROM_COPY.writeMultipleBytes(int(200 * item_db_entry.scale), 2)
                     elif item.old_item == Types.RainbowCoin:
                         index = item.location - Locations.RainbowCoin_Location00
                         if index < 16:
@@ -1210,7 +1222,7 @@ def place_randomized_items(spoiler, ROM_COPY: LocalROM):
                                 ROM_COPY.write(item_properties.level)
                                 ROM_COPY.write(item_properties.kong)
                                 ROM_COPY.write(item_properties.audiovisual_medal)
-            if item.new_type == Types.Hint:
+            if item.new_type == Types.Hint and not getattr(spoiler, "hint_item_regions_resolved", False):
                 offset = item.new_item - Items.JapesDonkeyHint
                 tied_region = GetRegionIdOfLocation(spoiler, item.location)
                 spoiler.tied_hint_regions[offset] = spoiler.RegionList[tied_region].hint_name
@@ -1221,7 +1233,8 @@ def place_randomized_items(spoiler, ROM_COPY: LocalROM):
                 ref_index = item.new_flag - 0x294
             elif item.new_item == Items.ProgressiveSlam:
                 ref_index = item.new_flag - 0x3BC
-            setItemReferenceName(spoiler, item.new_item, ref_index, spoiler.LocationList[item.location].name, item.old_flag)
+            # location name at generation time
+            setItemReferenceName(spoiler, item.new_item, ref_index, item.name or spoiler.LocationList[item.location].name, item.old_flag)
             # Handle pre-given shops, only ran into if shop owners are in the pool
             if item.old_item in shop_owner_types:
                 if pregiven_shop_owners is None:
@@ -1231,21 +1244,31 @@ def place_randomized_items(spoiler, ROM_COPY: LocalROM):
                 elif item.new_item != Items.NoItem and item.new_type is not None:
                     raise Exception(f"Invalid item {item.new_item.name} placed in shopkeeper slot. This shouldn't happen.")
         # Patch pre-given shops
-        if pregiven_shop_owners is not None:  # Shop owners in pool
-            data = 0
-            or_data = {
-                Types.Cranky: 0x80,
-                Types.Funky: 0x40,
-                Types.Candy: 0x20,
-                Types.Snide: 0x10,
-            }
-            for x in or_data:
-                if x not in spoiler.settings.shuffled_location_types:
-                    data |= or_data[x]
-            for x in pregiven_shop_owners:
-                data |= or_data[x]
-            ROM_COPY.seek(sav + 0x1EC)
-            ROM_COPY.writeMultipleBytes(data, 1)
+        or_data = {
+            Types.Cranky: 0x80,
+            Types.Funky: 0x40,
+            Types.Candy: 0x20,
+            Types.Snide: 0x10,
+        }
+        item_to_shop_type = {
+            Items.Cranky: Types.Cranky,
+            Items.Funky: Types.Funky,
+            Items.Candy: Types.Candy,
+            Items.Snide: Types.Snide,
+        }
+        data = 0
+        for shop_type, bit in or_data.items():
+            if shop_type not in spoiler.settings.shuffled_location_types:
+                data |= bit
+        if pregiven_shop_owners is not None:
+            for shop_type in pregiven_shop_owners:
+                data |= or_data[shop_type]
+        for item in spoiler.pregiven_items:
+            shop_type = item_to_shop_type.get(item)
+            if shop_type is not None:
+                data |= or_data[shop_type]
+        ROM_COPY.seek(sav + 0x1EC)
+        ROM_COPY.writeMultipleBytes(data, 1)
 
         # Update Diddy Cage text to the actual Freeing Kong rather than Funky
         kong_name = kong_list[spoiler.settings.diddy_freeing_kong].upper()

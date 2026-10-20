@@ -3,6 +3,7 @@
 import js
 import math
 import io
+from enum import IntEnum
 import randomizer.ItemPool as ItemPool
 from typing import Union
 from randomizer.Patching.Library.Assets import getPointerLocation, getPointerFile
@@ -23,6 +24,7 @@ from randomizer.Enums.Settings import (
     WinConditionComplex,
     ExtraCutsceneSkips,
     ProgressiveHintItem,
+    PauseHintSetting,
     WrinklyHints,
 )
 from randomizer.Enums.Enemies import Enemies
@@ -715,6 +717,20 @@ def precalcBoot(ROM_COPY: LocalROM, spoiler):
     writeValue(ROM_COPY, 0x80631C3A, Overlay.Static, getLo(m2_cb_coin_counts), offset_dict)
 
 
+class PauseScreens(IntEnum):
+    """Enum to store indexes of each pause screen."""
+
+    Main = 0
+    LevelKongs = 1
+    LevelALl = 2
+    Totals = 3
+    Checks = 4
+    Moves = 5
+    Tasks = 6
+    ItemLocations = 7
+    Hints = 8
+
+
 def patchAssembly(ROM_COPY: LocalROM, spoiler):
     """Patch all assembly instructions."""
     patchVersionStack(ROM_COPY, spoiler.settings)
@@ -740,9 +756,28 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeValue(ROM_COPY, 0x8060005A, Overlay.Static, getHiSym("replacement_lobbies_array"), offset_dict)
     writeValue(ROM_COPY, 0x8060006E, Overlay.Static, getLoSym("replacement_lobbies_array"), offset_dict)
 
+    enabled_screens = [
+        PauseScreens.Main,
+        PauseScreens.LevelKongs,
+        PauseScreens.LevelALl,
+        PauseScreens.Totals,
+        PauseScreens.Checks,
+        PauseScreens.Moves,
+    ]
+    if spoiler.settings.win_condition_item == WinConditionComplex.tasks:
+        enabled_screens.append(PauseScreens.Tasks)
+    enabled_screens.append(PauseScreens.ItemLocations)
+    if spoiler.settings.pause_hints_setting != PauseHintSetting.off:
+        enabled_screens.append(PauseScreens.Hints)
+    writeValue(ROM_COPY, 0x806A8672, Overlay.Static, len(enabled_screens) - 1, offset_dict)  # Screen decrease cap
+    writeValue(ROM_COPY, 0x806A8646, Overlay.Static, len(enabled_screens), offset_dict)  # Screen increase cap
     pause_screen_count = getEnum("PAUSESCREEN_TERMINATOR")
-    writeValue(ROM_COPY, 0x806A8672, Overlay.Static, pause_screen_count - 1, offset_dict)  # Screen decrease cap
-    writeValue(ROM_COPY, 0x806A8646, Overlay.Static, pause_screen_count, offset_dict)  # Screen increase cap
+    enabled_pause_rom = getSym("screen_order")
+    for x in range(pause_screen_count):
+        val = -1
+        if x < len(enabled_screens):
+            val = enabled_screens[x]
+        writeValue(ROM_COPY, enabled_pause_rom + x, Overlay.Custom, val, offset_dict, True)
 
     kong_model_setting_values = [
         settings.kong_model_dk,
@@ -790,12 +825,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
                 val = val[:7]
             ROM_COPY.seek(addr)
             ROM_COPY.writeBytes(bytes(f"{val}\0", "ascii"))
-            data = {
-                "textbox_index": kong_index,
-                "mode": "replace",
-                "search": vanilla_names[kong_index],
-                "target": name_mapping[value]
-            }
+            data = {"textbox_index": kong_index, "mode": "replace", "search": vanilla_names[kong_index], "target": name_mapping[value]}
             file = 2
             if file in spoiler.text_changes:
                 spoiler.text_changes[file].append(data)
@@ -807,8 +837,6 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeValue(ROM_COPY, 0x8064AB78, Overlay.Static, 0x9459005C, offset_dict, 4)  # Change prop read to be int bitfield
     writeValue(ROM_COPY, 0x8064AB7E, Overlay.Static, 1, offset_dict)  # Change to check for player
     writeValue(ROM_COPY, 0x8064AB80, Overlay.Static, 0x1140, offset_dict)  # Change BNE to BEQ
-
-    
 
     if settings.arcade_custom_minigame is not None:
         loadBin(ROM_COPY, 0x80024390, Overlay.Arcade, f"base-hack/minigame/{settings.arcade_custom_minigame}.bin", offset_dict)
@@ -1070,7 +1098,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeFunction(ROM_COPY, 0x8073231C, Overlay.Static, "CrashHandler", offset_dict)
     writeFunction(ROM_COPY, 0x807322DC, Overlay.Static, "getFaultedThread", offset_dict)
     # Deathwarp Handle
-    if not settings.wipe_file_on_death:
+    if not settings.perma_death:
         writeFunction(ROM_COPY, 0x8071292C, Overlay.Static, "WarpHandle", offset_dict)  # Check if in Helm, in which case, apply transition
     writeFunction(ROM_COPY, 0x806AD750, Overlay.Static, "beaverExtraHitHandle", offset_dict)  # Remove buff until we think of something better
 
@@ -1322,7 +1350,6 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
 
     # Reduce TA Cooldown
     writeFunction(ROM_COPY, 0x806F5BE8, Overlay.Static, "tagAnywhereAmmo", offset_dict)
-    writeFunction(ROM_COPY, 0x806F5A08, Overlay.Static, "tagAnywhereBunch", offset_dict)
     writeFunction(ROM_COPY, 0x806F6CB4, Overlay.Static, "tagAnywhereInit", offset_dict)
     # Fix Origin Warp with TA
     writeFunction(ROM_COPY, 0x8072F1E8, Overlay.Static, "handleGrabbingLock", offset_dict)
@@ -1827,6 +1854,11 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     expandActorTable(ROM_COPY, settings, offset_dict)
     writeValue(ROM_COPY, 0x80755DCC, Overlay.Static, 93, offset_dict)
 
+    if spoiler.settings.pause_hints_setting == PauseHintSetting.lockout:
+        # Adjust function for pause menu
+        updateActorFunction(ROM_COPY, 95, "handleHintScreenLockout")
+        writeHook(ROM_COPY, 0x806AC05C, Overlay.Static, "SetBackdropColor", offset_dict)
+
     # Uncontrollable Fixes
     writeFunction(ROM_COPY, 0x806F56E0, Overlay.Static, "getFlagIndex_Corrected", offset_dict)  # BP Acquisition - Correct for character
     # Inverted Controls Option
@@ -1924,6 +1956,11 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
                     "map_id": Maps.CastleDungeon,
                     "cutscene": 0,
                 },
+                {
+                    # Helm spawn stars
+                    "map_id": Maps.HideoutHelm,
+                    "cutscene": 1,
+                },
             ]
             for data in CUTSCENE_UNSKIPS:
                 map_id = data["map_id"]
@@ -1941,9 +1978,59 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
             writeFunction(ROM_COPY, 0x8061DD80, Overlay.Static, "pressSkipHandler", offset_dict)  # Handler for press start to skip
 
     # Music Fix
+    # Increase music resources to mitigate the music bug killing the audio engine
     writeValue(ROM_COPY, 0x807452B0, Overlay.Static, 0xD00, offset_dict, 4)
     writeValue(ROM_COPY, 0x80600DA2, Overlay.Static, 0x38, offset_dict)
     writeValue(ROM_COPY, 0x80600DA6, Overlay.Static, 0x70, offset_dict)
+
+    # Repair the audio engine if damage did occur
+    # Write debug bytes to identify permanently damaged voices and what kind of damage they suffer from
+    writeHook(ROM_COPY, 0x8073B6E4, Overlay.Static, "stopVoiceFail", offset_dict)
+    writeHook(ROM_COPY, 0x8073B798, Overlay.Static, "freeVoiceFail", offset_dict)
+    # This particular hook is pretty ugly, but I don't see another way. It's probably
+    # explicitly not a function because of how deep this might be in the stack with handleMIDIEvents
+    writeHook(ROM_COPY, 0x8073CBF0, Overlay.Static, "stopVoiceFail2", offset_dict)
+
+    # Write function that fixes the permanently damaged voices
+    writeFunction(ROM_COPY, 0x80733750, Overlay.Static, "fixBrokenVoices", offset_dict)
+    writeValue(ROM_COPY, 0x80733754, Overlay.Static, 0x8FA40074, offset_dict, 4)  # LW a0, 0x74 (sp)
+
+    # Accomodate for there being 2 new debug byte fields in a struct that didn't have them
+    # These are pairs of writes that change each command from LW to LH and increase the offset to
+    # compensate for the changed data type. This only affects read commands, because
+    # whenever the delay is set, the voice can't possibly be in a bad state in terms of this change.
+    writeValue(ROM_COPY, 0x8073B704, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073B707, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073B7B8, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073B7BB, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073B88C, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073B88F, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073B958, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073B95B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073BA08, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073BA0B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073BAB8, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073BABB, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073C878, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073C87B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073CE30, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073CE33, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073CF58, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073CF5B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073D008, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073D00B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
+
+    writeValue(ROM_COPY, 0x8073CD68, Overlay.Static, 0x85, offset_dict, 1)  # LW -> LH
+    writeValue(ROM_COPY, 0x8073CD6B, Overlay.Static, 0x8A, offset_dict, 1)  # 0x88 -> 0x8A
 
     # Make music uncompressed
     writeValue(ROM_COPY, 0x8060A2A8, Overlay.Static, 0x00001025, offset_dict, 4)  # or v0, zero, zero
@@ -2047,7 +2134,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeFunction(ROM_COPY, 0x80028080, Overlay.Critter, "displayBFIMoveText", offset_dict)  # BFI Text Display
     writeValue(ROM_COPY, 0x80027E70, Overlay.Critter, 0x2C410000 | settings.rareware_gb_fairies, offset_dict, 4)  # SLTIU $at, $v0, count
     writeValue(ROM_COPY, 0x80027E74, Overlay.Critter, 0x1420, offset_dict)  # BNEZ $at, 0x6
-    if settings.win_condition_item == WinConditionComplex.dk_rap_items:
+    if settings.HasWinRequirement(WinConditionComplex.dk_rap_items):
         writeValue(ROM_COPY, 0x8071280E, Overlay.Static, Maps.DKRap, offset_dict)  # End Sequence destination map
         writeValue(ROM_COPY, 0x80712816, Overlay.Static, 0, offset_dict)  # End Sequence cutscene
         writeValue(ROM_COPY, 0x8075E650, Overlay.Static, 0x807141D4, offset_dict, 4)  # Alter jump table entry
@@ -2065,7 +2152,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
                 ROM_COPY.seek(0x1FFF800 + (index * 6))
                 ROM_COPY.writeMultipleBytes(int(duration * scale_down), 2)
                 ROM_COPY.writeMultipleBytes(int(cooldown * scale_down), 2)
-    elif settings.win_condition_item == WinConditionComplex.kill_the_rabbit:
+    if settings.HasWinRequirement(WinConditionComplex.kill_the_rabbit):
         writeFunction(ROM_COPY, 0x806B2320, Overlay.Static, "winRabbitSeed", offset_dict)
         writeValue(ROM_COPY, 0x806B231A, Overlay.Static, 40, offset_dict)  # Change song that plays to success (for the laughs)
         # Make sure the rabbit always is there, even if the check is done

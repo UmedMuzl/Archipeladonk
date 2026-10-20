@@ -115,7 +115,6 @@ class GoalQuantity(OptionDict):
         accumulated_errors = []
 
         for key, value in self.value.items():
-            print(f"Checking {key}: {value}")
             max = self.max_values_dict[key]
             if isinstance(value, numbers.Integral):
                 value = int(value)
@@ -140,7 +139,6 @@ class GoalQuantity(OptionDict):
                             accumulated_errors.append(f"{key}: Upper edge of range {bound} is higher than maximum allowed value {max}")
                         elif bound < self.min:
                             accumulated_errors.append(f"{key}: Lower edge of range {bound} is lower than minimum allowed value {self.min}")
-        print("\n".join(accumulated_errors))
         if accumulated_errors:
             raise OptionError("Found errors with option goal_quantity:\n" + "\n".join(accumulated_errors))
 
@@ -152,13 +150,14 @@ class OpenLobbies(Toggle):
 
     display_name = "Open Lobbies"
 
+
 class StartingKongCount(Range):
     """Determines how many Kongs you start with."""
 
     display_name = "Starting Kong Count"
     range_start = 1
     range_end = 5
-    default = 1
+    default = 2
 
 
 _STARTING_MOVE_VALID_KEYS = frozenset(
@@ -198,7 +197,7 @@ _STARTING_MOVE_VALID_KEYS = frozenset(
         "Saxophone",
         "Triangle",
         "Trombone",
-        # Progressive upgrades (can appear multiple times in a pool list for multiple copies)
+        # Progressive upgrades
         "Progressive Ammo Belt",
         "Progressive Instrument Upgrade",
         "Progressive Slam",
@@ -230,13 +229,13 @@ _STARTING_MOVE_VALID_KEYS = frozenset(
 )
 
 
-class _BaseStartingMovePool(OptionList):
+class BaseStartingMovePool(OptionList):
     """Base class for starting move pool item lists."""
 
     valid_keys = _STARTING_MOVE_VALID_KEYS
 
 
-class StartingMovePool1(_BaseStartingMovePool):
+class StartingMovePool1(BaseStartingMovePool):
     """Items available in starting move Pool 1. A random selection of this pool will be given at game start.
 
     Progressive items (Progressive Slam, Progressive Ammo Belt, Progressive Instrument Upgrade)
@@ -296,7 +295,7 @@ class StartingMovePool1Count(Range):
     default = 3
 
 
-class StartingMovePool2(_BaseStartingMovePool):
+class StartingMovePool2(BaseStartingMovePool):
     """Items available in starting move Pool 2. A selection of this pool will be given at game start.
 
     By default contains bait potions, Fairy Camera, Snide, and one Progressive Slam.
@@ -323,10 +322,10 @@ class StartingMovePool2Count(Range):
     display_name = "Starting Move Pool 2 Count"
     range_start = 0
     range_end = 999
-    default = 999
+    default = 6
 
 
-class StartingMovePool3(_BaseStartingMovePool):
+class StartingMovePool3(BaseStartingMovePool):
     """Items available in starting move Pool 3. A selection of this pool will be given at game start.
 
     By default contains the shopkeepers (Cranky, Funky, Candy).
@@ -345,7 +344,7 @@ class StartingMovePool3Count(Range):
     default = 2
 
 
-class StartingMovePool4(_BaseStartingMovePool):
+class StartingMovePool4(BaseStartingMovePool):
     """Items available in starting move Pool 4. A selection of this pool will be given at game start.
 
     By default contains extra bait potion copies (one Ammo Belt + two Instrument Upgrades).
@@ -365,10 +364,10 @@ class StartingMovePool4Count(Range):
     display_name = "Starting Move Pool 4 Count"
     range_start = 0
     range_end = 999
-    default = 0
+    default = 2
 
 
-class StartingMovePool5(_BaseStartingMovePool):
+class StartingMovePool5(BaseStartingMovePool):
     """Items available in starting move Pool 5. A selection of this pool will be given at game start.
 
     Empty by default. Use this as a custom pool for any additional starting moves.
@@ -533,7 +532,7 @@ class MedalColorBananaRequirement(Range):
     display_name = "Medal CB Requirements"
     range_start = 1
     range_end = 100
-    default = 40
+    default = 55
 
 
 class MedalDistribution(Choice):
@@ -593,7 +592,7 @@ class NumberOfStartingKeys(Range):
     display_name = "Amount of Pregiven Keys"
     range_start = 0
     range_end = 8
-    default = 0
+    default = 3
 
 
 class RequireBeatingKrool(DefaultOnToggle):
@@ -813,6 +812,16 @@ class TrapLink(Toggle):
     display_name = "Trap Link"
 
 
+class DamageLink(Toggle):
+    """Determines if Damage Link is enabled.
+
+    If enabled, when you take damage it is shared with other players who have Damage Link enabled, and their damage is shared with you.
+    Accumulated shared damage hurts your kong, but will never kill you on its own (it always leaves you with at least a sliver of health).
+    """
+
+    display_name = "Damage Link"
+
+
 class MirrorMode(Toggle):
     """Determines whether the game will be horizontally Mirrored."""
 
@@ -911,7 +920,7 @@ class RemoveBarriers(OptionList):
     ]
 
 
-_ITEM_POOL_VALID_KEYS = frozenset(
+ITEM_POOL_VALID_KEYS = frozenset(
     [
         "crowns",
         "blueprints",
@@ -962,7 +971,7 @@ class ItemPool(OptionList):
     """
 
     display_name = "Item Pool"
-    valid_keys = _ITEM_POOL_VALID_KEYS
+    valid_keys = ITEM_POOL_VALID_KEYS
     default = [
         "crowns",
         "blueprints",
@@ -983,11 +992,10 @@ class ItemPool(OptionList):
             raise OptionError(f"Invalid item_pool keys: {', '.join(invalid)}. Must be one of: {', '.join(sorted(self.valid_keys))}")
 
 
-class RandomizeBlockers(Toggle):
+class RandomizeBlockers(DefaultOnToggle):
     """Determines if B. Locker values are randomized."""
 
     display_name = "Randomize B. Lockers"
-    default = True
 
 
 class MaximumBLocker(Range):
@@ -1005,7 +1013,7 @@ class ChaosBLockers(Toggle):
     display_name = "Chaos B. Lockers"
 
 
-class MaximizeHelmBLocker(Toggle):
+class MaximizeHelmBLocker(DefaultOnToggle):
     """Ensures that Level 8's B. Locker will always be at the maximum value."""
 
     display_name = "Maximize Helm B. Locker"
@@ -1034,6 +1042,7 @@ class LevelBlockers(OptionDict):
 
     min = 0
     max = 201
+    allowed_keys = ["level_1", "level_2", "level_3", "level_4", "level_5", "level_6", "level_7", "level_8"]
     default = {
         "level_1": 0,
         "level_2": 0,
@@ -1045,12 +1054,48 @@ class LevelBlockers(OptionDict):
         "level_8": 64,
     }
 
+    def verify(self, world: type[World], player_name: str, plando_options: PlandoOptions) -> None:
+        """Verify B. Lockers."""
+        super(LevelBlockers, self).verify(world, player_name, plando_options)
 
-class RandomizeTroff(Toggle):
+        for key in self.value.keys():
+            if key not in self.allowed_keys:
+                raise OptionError(f"{key} is not a valid key for level_blockers.")
+
+        accumulated_errors = []
+
+        for key, value in self.value.items():
+            if isinstance(value, numbers.Integral):
+                value = int(value)
+                if value > self.max:
+                    accumulated_errors.append(f"{key}: {value} is higher than maximum allowed value {self.max}")
+                elif value < self.min:
+                    accumulated_errors.append(f"{key}: {value} is lower than minimum allowed value {self.min}")
+            else:
+                if value == "random":
+                    continue
+                split = value.split("-")
+                if len(split) != 2:
+                    accumulated_errors.append(f'{key}: {value} is not an integer or range, nor is it "random".')
+                else:
+                    for bound in split:
+                        try:
+                            bound = int(bound)
+                        except (ValueError, TypeError):
+                            accumulated_errors.append(f'{key}: {value} is not an integer or range, nor is it "random".')
+                            continue
+                        if bound > self.max:
+                            accumulated_errors.append(f"{key}: Upper edge of range {bound} is higher than maximum allowed value {self.max}")
+                        elif bound < self.min:
+                            accumulated_errors.append(f"{key}: Lower edge of range {bound} is lower than minimum allowed value {self.min}")
+        if accumulated_errors:
+            raise OptionError("Found errors with option level_blockers:\n" + "\n".join(accumulated_errors))
+
+
+class RandomizeTroff(DefaultOnToggle):
     """Determines if Troff n Scoff banana values are randomized."""
 
     display_name = "Randomize Troff n Scoff"
-    default = True
 
 
 class MaximumTroff(Range):
@@ -1181,6 +1226,19 @@ class MicroHints(Choice):
     option_some = 1
     option_all = 2
     default = 2
+
+
+class HalfMedalPercentage(Range):
+    """The percentage of the full medal colored banana requirement that a Half Medal requires.
+
+    Only applies when Half Medals are in the pool. With the default 50, a Half Medal sends at half
+    the colored bananas a full Medal needs (e.g. medal req 40 -> Half Medal at 20).
+    """
+
+    display_name = "Half Medal Percentage"
+    range_start = 1
+    range_end = 99
+    default = 50
 
 
 class ShuffledBonusBarrels(OptionList):
@@ -1450,10 +1508,9 @@ class HelmDoor2Item(Choice):
     default = 1
 
 
-class SmallerShops(Toggle):
+class SmallerShops(DefaultOnToggle):
     """If enabled, shops would have a max of 3 items to sell."""
 
-    default = True
     display_name = "Smaller Shops"
 
 
@@ -1625,7 +1682,7 @@ class SnideMaximum(Range):
 
     range_start = 0
     range_end = 40
-    default = 20
+    default = 16
 
 
 class SharedShops(Toggle):
@@ -1819,7 +1876,6 @@ class LoadingZoneRando(TextChoice):
     default = 0
 
 
-# Yes this was implemented after LZR
 class GalleonWaterLevel(Choice):
     """Determines what level the water in Galleon is set to."""
 
@@ -1846,7 +1902,7 @@ class AlterSwitchAllocation(OptionDict):
     - "level_1" through "level_8"
 
     Valid Values:
-    - "none": No slam required (White)
+    - "none": No slam required (Activates on step)
     - "green": Green Slam (Simian Slam)
     - "blue": Blue Slam (Super Simian Slam)
     - "red": Red Slam (Super Duper Simian Slam)
@@ -1901,14 +1957,18 @@ class DKPortalLocationRando(Choice):
     DK Portals are the exits that return you from a level to its lobby.
 
     - off: DK Portals remain in their vanilla locations
-    - main_only: DK Portals can only appear in main level areas (not bonus barrels, buildings, etc.)
-    - all: DK Portals can appear anywhere in the level
+    - main_only: DK Portals can only appear in main level areas and never underwater
+    - main_only_underwater: Same as main_only, but DK Portals can also appear underwater
+    - all: DK Portals can appear anywhere in the level except underwater
+    - all_underwater: DK Portals can appear anywhere in the level, including underwater
     """
 
     display_name = "DK Portal Location Rando"
     option_off = 0
     option_main_only = 1
     option_all = 2
+    option_main_only_underwater = 3
+    option_all_underwater = 4
     default = 0
 
 
@@ -1920,6 +1980,7 @@ class DK64Options(PerGameCommonOptions):
     ring_link: RingLink
     tag_link: TagLink
     trap_link: TrapLink
+    damage_link: DamageLink
     goal: Goal
     pregiven_keys: NumberOfStartingKeys
     require_beating_krool: RequireBeatingKrool
@@ -1961,6 +2022,7 @@ class DK64Options(PerGameCommonOptions):
     item_pool: ItemPool
     logic_type: LogicType
     tricks_selected: TricksSelected
+    half_medal_percentage: HalfMedalPercentage
     glitches_selected: GlitchesSelected
     hard_mode_selected: HardModeSelected
     mirror_mode: MirrorMode
@@ -2071,6 +2133,7 @@ dk64_option_groups: List[OptionGroup] = [
             StartingMovePool5Count,
             HelmKeyLock,
             ItemPool,
+            HalfMedalPercentage,
             SnideMaximum,
         ],
     ),
@@ -2185,6 +2248,7 @@ dk64_option_groups: List[OptionGroup] = [
             TagLink,
             RingLink,
             TrapLink,
+            DamageLink,
             DeathLink,
         ],
     ),

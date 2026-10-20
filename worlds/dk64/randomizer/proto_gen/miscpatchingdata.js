@@ -17,9 +17,12 @@ goog.require('jspb.BinaryReader');
 goog.require('jspb.BinaryWriter');
 goog.require('jspb.Map');
 goog.require('jspb.Message');
+goog.require('jspb.binary.bytesource');
+goog.require('jspb.internal.public_for_gencode');
 goog.require('proto.randomizer.proto.ItemAssignment');
 goog.require('proto.randomizer.proto.ItemReference');
 goog.require('proto.randomizer.proto.LevelPortalDestination');
+goog.require('proto.randomizer.proto.ResolvedSetting');
 goog.require('proto.randomizer.proto.SwitchsanityAssignment');
 goog.require('proto.randomizer.proto.TextFileChanges');
 
@@ -51,7 +54,7 @@ if (goog.DEBUG && !COMPILED) {
  * @private {!Array<number>}
  * @const
  */
-proto.randomizer.proto.MiscPatchingData.repeatedFields_ = [1,2,3,11,12,13,15,16,17,18,22,25,26];
+proto.randomizer.proto.MiscPatchingData.repeatedFields_ = [1,2,3,11,12,13,15,16,17,18,22,25,26,28,29,30,31,32,33,34,35,36,37,38];
 
 
 
@@ -114,7 +117,21 @@ shipName: (f = jspb.Message.getField(msg, 24)) == null ? undefined : f,
 switchAllocationList: (f = jspb.Message.getRepeatedField(msg, 25)) == null ? undefined : f,
 switchsanityDataList: jspb.Message.toObjectList(msg.getSwitchsanityDataList(),
     proto.randomizer.proto.SwitchsanityAssignment.toObject, includeInstance),
-switchsanityEnabled: (f = jspb.Message.getBooleanField(msg, 27)) == null ? undefined : f
+switchsanityEnabled: (f = jspb.Message.getBooleanField(msg, 27)) == null ? undefined : f,
+bossKongsList: (f = jspb.Message.getRepeatedField(msg, 28)) == null ? undefined : f,
+bossMapsList: (f = jspb.Message.getRepeatedField(msg, 29)) == null ? undefined : f,
+kutoutKongsList: (f = jspb.Message.getRepeatedField(msg, 30)) == null ? undefined : f,
+kkoPhaseOrderList: (f = jspb.Message.getRepeatedField(msg, 31)) == null ? undefined : f,
+toeOrderList: (f = jspb.Message.getRepeatedField(msg, 32)) == null ? undefined : f,
+helmOrderList: (f = jspb.Message.getRepeatedField(msg, 33)) == null ? undefined : f,
+kongHelmOrderList: (f = jspb.Message.getRepeatedField(msg, 34)) == null ? undefined : f,
+helmKongFlagsList: (f = jspb.Message.getRepeatedBooleanField(msg, 35)) == null ? undefined : f,
+seedHashList: (f = jspb.Message.getRepeatedField(msg, 36)) == null ? undefined : f,
+hintDoorItemCountsLevelList: (f = jspb.Message.getRepeatedField(msg, 37)) == null ? undefined : f,
+resolvedSettingsList: jspb.Message.toObjectList(msg.getResolvedSettingsList(),
+    proto.randomizer.proto.ResolvedSetting.toObject, includeInstance),
+generatorVersion: jspb.Message.getFieldWithDefault(msg, 39, ""),
+patchRngSeed: jspb.Message.getFieldWithDefault(msg, 40, 0)
   };
 
   if (includeInstance) {
@@ -127,7 +144,7 @@ switchsanityEnabled: (f = jspb.Message.getBooleanField(msg, 27)) == null ? undef
 
 /**
  * Deserializes binary data (in protobuf wire format).
- * @param {jspb.ByteSource} bytes The bytes to deserialize.
+ * @param {jspb.binary.bytesource.ByteSource} bytes The bytes to deserialize.
  * @return {!proto.randomizer.proto.MiscPatchingData}
  */
 proto.randomizer.proto.MiscPatchingData.deserializeBinary = function(bytes) {
@@ -162,10 +179,7 @@ proto.randomizer.proto.MiscPatchingData.deserializeBinaryFromReader = function(m
       msg.addItemReferences(value);
       break;
     case 3:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addValidPhotoItems(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getValidPhotoItemsList());
       break;
     case 4:
       var value = /** @type {number} */ (reader.readUint32());
@@ -211,44 +225,26 @@ proto.randomizer.proto.MiscPatchingData.deserializeBinaryFromReader = function(m
       msg.addLevelPortalDestinations(value);
       break;
     case 12:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addLevelVoidMaps(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getLevelVoidMapsList());
       break;
     case 13:
-      var values = /** @type {!Array<!proto.randomizer.proto.common.KongId>} */ (reader.isDelimited() ? reader.readPackedEnum() : [reader.readEnum()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addStartingKongList(values[i]);
-      }
+      reader.readPackableEnumInto(msg.getStartingKongListList());
       break;
     case 14:
       var value = /** @type {!proto.randomizer.proto.common.KongId} */ (reader.readEnum());
       msg.setResolvedStartingKong(value);
       break;
     case 15:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addBlockerEntryCounts(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getBlockerEntryCountsList());
       break;
     case 16:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addBlockerEntryItems(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getBlockerEntryItemsList());
       break;
     case 17:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addBossBananas(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getBossBananasList());
       break;
     case 18:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addPregivenItems(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getPregivenItemsList());
       break;
     case 19:
       var value = /** @type {number} */ (reader.readUint32());
@@ -259,28 +255,22 @@ proto.randomizer.proto.MiscPatchingData.deserializeBinaryFromReader = function(m
       msg.setArchipelago(value);
       break;
     case 21:
-      var value = /** @type {string} */ (reader.readString());
+      var value = /** @type {string} */ (reader.readStringRequireUtf8());
       msg.setPlayerName(value);
       break;
     case 22:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addKroolKeysRequired(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getKroolKeysRequiredList());
       break;
     case 23:
       var value = /** @type {number} */ (reader.readUint32());
       msg.setShipLocationIndex(value);
       break;
     case 24:
-      var value = /** @type {string} */ (reader.readString());
+      var value = /** @type {string} */ (reader.readStringRequireUtf8());
       msg.setShipName(value);
       break;
     case 25:
-      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
-      for (var i = 0; i < values.length; i++) {
-        msg.addSwitchAllocation(values[i]);
-      }
+      reader.readPackableUint32Into(msg.getSwitchAllocationList());
       break;
     case 26:
       var value = new proto.randomizer.proto.SwitchsanityAssignment;
@@ -290,6 +280,49 @@ proto.randomizer.proto.MiscPatchingData.deserializeBinaryFromReader = function(m
     case 27:
       var value = /** @type {boolean} */ (reader.readBool());
       msg.setSwitchsanityEnabled(value);
+      break;
+    case 28:
+      reader.readPackableUint32Into(msg.getBossKongsList());
+      break;
+    case 29:
+      reader.readPackableUint32Into(msg.getBossMapsList());
+      break;
+    case 30:
+      reader.readPackableUint32Into(msg.getKutoutKongsList());
+      break;
+    case 31:
+      reader.readPackableUint32Into(msg.getKkoPhaseOrderList());
+      break;
+    case 32:
+      reader.readPackableUint32Into(msg.getToeOrderList());
+      break;
+    case 33:
+      reader.readPackableUint32Into(msg.getHelmOrderList());
+      break;
+    case 34:
+      reader.readPackableUint32Into(msg.getKongHelmOrderList());
+      break;
+    case 35:
+      reader.readPackableBoolInto(msg.getHelmKongFlagsList());
+      break;
+    case 36:
+      reader.readPackableUint32Into(msg.getSeedHashList());
+      break;
+    case 37:
+      reader.readPackableUint32Into(msg.getHintDoorItemCountsLevelList());
+      break;
+    case 38:
+      var value = new proto.randomizer.proto.ResolvedSetting;
+      reader.readMessage(value,proto.randomizer.proto.ResolvedSetting.deserializeBinaryFromReader);
+      msg.addResolvedSettings(value);
+      break;
+    case 39:
+      var value = /** @type {string} */ (reader.readStringRequireUtf8());
+      msg.setGeneratorVersion(value);
+      break;
+    case 40:
+      var value = /** @type {number} */ (reader.readUint64());
+      msg.setPatchRngSeed(value);
       break;
     default:
       reader.skipField();
@@ -359,23 +392,49 @@ proto.randomizer.proto.MiscPatchingData.serializeBinaryToWriter = function(messa
   }
   f = message.getMusicBgmDataMap(true);
   if (f && f.getLength() > 0) {
-    f.serializeBinary(6, writer, jspb.BinaryWriter.prototype.writeUint32, jspb.BinaryWriter.prototype.writeUint32);
+jspb.internal.public_for_gencode.serializeMapToBinary(
+    message.getMusicBgmDataMap(true),
+    6,
+    writer,
+    jspb.BinaryWriter.prototype.writeUint32,
+    jspb.BinaryWriter.prototype.writeUint32);
   }
   f = message.getMusicMajoritemDataMap(true);
   if (f && f.getLength() > 0) {
-    f.serializeBinary(7, writer, jspb.BinaryWriter.prototype.writeUint32, jspb.BinaryWriter.prototype.writeUint32);
+jspb.internal.public_for_gencode.serializeMapToBinary(
+    message.getMusicMajoritemDataMap(true),
+    7,
+    writer,
+    jspb.BinaryWriter.prototype.writeUint32,
+    jspb.BinaryWriter.prototype.writeUint32);
   }
   f = message.getMusicMinoritemDataMap(true);
   if (f && f.getLength() > 0) {
-    f.serializeBinary(8, writer, jspb.BinaryWriter.prototype.writeUint32, jspb.BinaryWriter.prototype.writeUint32);
+jspb.internal.public_for_gencode.serializeMapToBinary(
+    message.getMusicMinoritemDataMap(true),
+    8,
+    writer,
+    jspb.BinaryWriter.prototype.writeUint32,
+    jspb.BinaryWriter.prototype.writeUint32);
   }
   f = message.getMusicEventDataMap(true);
   if (f && f.getLength() > 0) {
-    f.serializeBinary(9, writer, jspb.BinaryWriter.prototype.writeUint32, jspb.BinaryWriter.prototype.writeUint32);
+jspb.internal.public_for_gencode.serializeMapToBinary(
+    message.getMusicEventDataMap(true),
+    9,
+    writer,
+    jspb.BinaryWriter.prototype.writeUint32,
+    jspb.BinaryWriter.prototype.writeUint32);
   }
   f = message.getTextFileChangesMap(true);
   if (f && f.getLength() > 0) {
-    f.serializeBinary(10, writer, jspb.BinaryWriter.prototype.writeUint32, jspb.BinaryWriter.prototype.writeMessage, proto.randomizer.proto.TextFileChanges.serializeBinaryToWriter);
+jspb.internal.public_for_gencode.serializeMapToBinary(
+    message.getTextFileChangesMap(true),
+    10,
+    writer,
+    jspb.BinaryWriter.prototype.writeUint32,
+    jspb.BinaryWriter.prototype.writeMessage,
+    proto.randomizer.proto.TextFileChanges.serializeBinaryToWriter);
   }
   f = message.getLevelPortalDestinationsList();
   if (f.length > 0) {
@@ -495,6 +554,98 @@ proto.randomizer.proto.MiscPatchingData.serializeBinaryToWriter = function(messa
   if (f != null) {
     writer.writeBool(
       27,
+      f
+    );
+  }
+  f = message.getBossKongsList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      28,
+      f
+    );
+  }
+  f = message.getBossMapsList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      29,
+      f
+    );
+  }
+  f = message.getKutoutKongsList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      30,
+      f
+    );
+  }
+  f = message.getKkoPhaseOrderList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      31,
+      f
+    );
+  }
+  f = message.getToeOrderList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      32,
+      f
+    );
+  }
+  f = message.getHelmOrderList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      33,
+      f
+    );
+  }
+  f = message.getKongHelmOrderList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      34,
+      f
+    );
+  }
+  f = message.getHelmKongFlagsList();
+  if (f.length > 0) {
+    writer.writePackedBool(
+      35,
+      f
+    );
+  }
+  f = message.getSeedHashList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      36,
+      f
+    );
+  }
+  f = message.getHintDoorItemCountsLevelList();
+  if (f.length > 0) {
+    writer.writePackedUint32(
+      37,
+      f
+    );
+  }
+  f = message.getResolvedSettingsList();
+  if (f.length > 0) {
+    writer.writeRepeatedMessage(
+      38,
+      f,
+      proto.randomizer.proto.ResolvedSetting.serializeBinaryToWriter
+    );
+  }
+  f = message.getGeneratorVersion();
+  if (f.length > 0) {
+    writer.writeString(
+      39,
+      f
+    );
+  }
+  f = message.getPatchRngSeed();
+  if (f !== 0) {
+    writer.writeUint64(
+      40,
       f
     );
   }
@@ -1422,6 +1573,450 @@ proto.randomizer.proto.MiscPatchingData.prototype.clearSwitchsanityEnabled = fun
  */
 proto.randomizer.proto.MiscPatchingData.prototype.hasSwitchsanityEnabled = function() {
   return jspb.Message.getField(this, 27) != null;
+};
+
+
+/**
+ * repeated uint32 boss_kongs = 28;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getBossKongsList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 28));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setBossKongsList = function(value) {
+  return jspb.Message.setField(this, 28, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addBossKongs = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 28, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearBossKongsList = function() {
+  return this.setBossKongsList([]);
+};
+
+
+/**
+ * repeated uint32 boss_maps = 29;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getBossMapsList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 29));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setBossMapsList = function(value) {
+  return jspb.Message.setField(this, 29, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addBossMaps = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 29, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearBossMapsList = function() {
+  return this.setBossMapsList([]);
+};
+
+
+/**
+ * repeated uint32 kutout_kongs = 30;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getKutoutKongsList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 30));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setKutoutKongsList = function(value) {
+  return jspb.Message.setField(this, 30, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addKutoutKongs = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 30, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearKutoutKongsList = function() {
+  return this.setKutoutKongsList([]);
+};
+
+
+/**
+ * repeated uint32 kko_phase_order = 31;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getKkoPhaseOrderList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 31));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setKkoPhaseOrderList = function(value) {
+  return jspb.Message.setField(this, 31, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addKkoPhaseOrder = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 31, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearKkoPhaseOrderList = function() {
+  return this.setKkoPhaseOrderList([]);
+};
+
+
+/**
+ * repeated uint32 toe_order = 32;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getToeOrderList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 32));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setToeOrderList = function(value) {
+  return jspb.Message.setField(this, 32, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addToeOrder = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 32, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearToeOrderList = function() {
+  return this.setToeOrderList([]);
+};
+
+
+/**
+ * repeated uint32 helm_order = 33;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getHelmOrderList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 33));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setHelmOrderList = function(value) {
+  return jspb.Message.setField(this, 33, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addHelmOrder = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 33, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearHelmOrderList = function() {
+  return this.setHelmOrderList([]);
+};
+
+
+/**
+ * repeated uint32 kong_helm_order = 34;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getKongHelmOrderList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 34));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setKongHelmOrderList = function(value) {
+  return jspb.Message.setField(this, 34, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addKongHelmOrder = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 34, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearKongHelmOrderList = function() {
+  return this.setKongHelmOrderList([]);
+};
+
+
+/**
+ * repeated bool helm_kong_flags = 35;
+ * @return {!Array<boolean>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getHelmKongFlagsList = function() {
+  return /** @type {!Array<boolean>} */ (jspb.Message.getRepeatedBooleanField(this, 35));
+};
+
+
+/**
+ * @param {!Array<boolean>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setHelmKongFlagsList = function(value) {
+  return jspb.Message.setField(this, 35, value || []);
+};
+
+
+/**
+ * @param {boolean} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addHelmKongFlags = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 35, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearHelmKongFlagsList = function() {
+  return this.setHelmKongFlagsList([]);
+};
+
+
+/**
+ * repeated uint32 seed_hash = 36;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getSeedHashList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 36));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setSeedHashList = function(value) {
+  return jspb.Message.setField(this, 36, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addSeedHash = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 36, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearSeedHashList = function() {
+  return this.setSeedHashList([]);
+};
+
+
+/**
+ * repeated uint32 hint_door_item_counts_level = 37;
+ * @return {!Array<number>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getHintDoorItemCountsLevelList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedField(this, 37));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setHintDoorItemCountsLevelList = function(value) {
+  return jspb.Message.setField(this, 37, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addHintDoorItemCountsLevel = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 37, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearHintDoorItemCountsLevelList = function() {
+  return this.setHintDoorItemCountsLevelList([]);
+};
+
+
+/**
+ * repeated ResolvedSetting resolved_settings = 38;
+ * @return {!Array<!proto.randomizer.proto.ResolvedSetting>}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getResolvedSettingsList = function() {
+  return /** @type{!Array<!proto.randomizer.proto.ResolvedSetting>} */ (
+    jspb.Message.getRepeatedWrapperField(this, proto.randomizer.proto.ResolvedSetting, 38));
+};
+
+
+/**
+ * @param {!Array<!proto.randomizer.proto.ResolvedSetting>} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+*/
+proto.randomizer.proto.MiscPatchingData.prototype.setResolvedSettingsList = function(value) {
+  return jspb.Message.setRepeatedWrapperField(this, 38, value);
+};
+
+
+/**
+ * @param {!proto.randomizer.proto.ResolvedSetting=} opt_value
+ * @param {number=} opt_index
+ * @return {!proto.randomizer.proto.ResolvedSetting}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.addResolvedSettings = function(opt_value, opt_index) {
+  return jspb.Message.addToRepeatedWrapperField(this, 38, opt_value, proto.randomizer.proto.ResolvedSetting, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.clearResolvedSettingsList = function() {
+  return this.setResolvedSettingsList([]);
+};
+
+
+/**
+ * optional string generator_version = 39;
+ * @return {string}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getGeneratorVersion = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 39, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setGeneratorVersion = function(value) {
+  return jspb.Message.setProto3StringField(this, 39, value);
+};
+
+
+/**
+ * optional uint64 patch_rng_seed = 40;
+ * @return {number}
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.getPatchRngSeed = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 40, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.randomizer.proto.MiscPatchingData} returns this
+ */
+proto.randomizer.proto.MiscPatchingData.prototype.setPatchRngSeed = function(value) {
+  return jspb.Message.setProto3IntField(this, 40, value);
 };
 
 

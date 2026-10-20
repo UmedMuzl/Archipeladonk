@@ -22,11 +22,11 @@ LogicRegions = {
         LocationLogic(Locations.JapesLankyMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.lanky] >= l.settings.medal_cb_req_level[0]),
         LocationLogic(Locations.JapesTinyMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.tiny] >= l.settings.medal_cb_req_level[0]),
         LocationLogic(Locations.JapesChunkyMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.chunky] >= l.settings.medal_cb_req_level[0]),
-        LocationLogic(Locations.JapesDonkeyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.donkey] >= max(1, int(l.settings.medal_cb_req_level[0] >> 1))),
-        LocationLogic(Locations.JapesDiddyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.diddy] >= max(1, int(l.settings.medal_cb_req_level[0] >> 1))),
-        LocationLogic(Locations.JapesLankyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.lanky] >= max(1, int(l.settings.medal_cb_req_level[0] >> 1))),
-        LocationLogic(Locations.JapesTinyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.tiny] >= max(1, int(l.settings.medal_cb_req_level[0] >> 1))),
-        LocationLogic(Locations.JapesChunkyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.chunky] >= max(1, int(l.settings.medal_cb_req_level[0] >> 1))),
+        LocationLogic(Locations.JapesDonkeyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.donkey] >= max(1, int(l.settings.medal_cb_req_level[0] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.JapesDiddyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.diddy] >= max(1, int(l.settings.medal_cb_req_level[0] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.JapesLankyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.lanky] >= max(1, int(l.settings.medal_cb_req_level[0] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.JapesTinyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.tiny] >= max(1, int(l.settings.medal_cb_req_level[0] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.JapesChunkyHalfMedal, lambda l: l.ColoredBananas[Levels.JungleJapes][Kongs.chunky] >= max(1, int(l.settings.medal_cb_req_level[0] * (l.settings.half_medal_percentage / 100)))),
     ], [], [], restart=-1),
 
     # This region serves to set up the entry for the level based on the DK Portal Location
@@ -125,7 +125,7 @@ LogicRegions = {
         Event(Events.JapesW3aTagged, lambda _: True),
     ], [
         TransitionFront(Regions.JungleJapesStart, lambda _: True),
-        TransitionFront(Regions.JapesCannonPlatform, lambda l: (l.handstand and l.lanky and l.monkey_maneuvers) or (l.tiny and l.slope_resets)),
+        TransitionFront(Regions.JapesCannonPlatform, lambda l: (l.handstand and l.lanky and l.monkey_maneuvers) or (not l.isKrushaAdjacent(Kongs.tiny) and l.tiny and l.slope_resets)),
         TransitionFront(Regions.JapesBeyondCoconutGate2, lambda l: l.checkBarrier(RemovedBarriersSelected.japes_coconut_gates) or Events.JapesFreeKongOpenGates in l.Events or l.CanPhase() or l.CanPhaseswim() or l.CanSkew(True) or l.CanSkew(False) or l.generalclips),
         TransitionFront(Regions.JapesPaintingRoomHill, lambda l: (l.handstand and l.islanky) or (l.twirl and l.istiny and l.climbing) or l.CanMoonkick() or l.CanSkew(True) or l.CanSkew(False) or l.slope_resets),
         TransitionFront(Regions.JapesLankyCave, lambda l: ((l.hasMoveSwitchsanity(Switches.JapesPainting, False) or l.CanSkew(True) or l.CanSkew(False)) and ((l.handstand and l.islanky) or (l.twirl and l.istiny and l.climbing) or l.CanMoonkick() or l.slope_resets)) or (l.CanMoonkick() and (l.CanPhase() or l.CanSkew(True) or l.CanSkew(False))) or ((l.CanPhase() or l.generalclips or l.CanSkew(True) or l.CanSkew(False)) and (l.isdiddy or l.istiny)), Transitions.JapesMainToLankyCave, isGlitchTransition=True),

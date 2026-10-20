@@ -23,11 +23,11 @@ LogicRegions = {
         LocationLogic(Locations.FactoryLankyMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.lanky] >= l.settings.medal_cb_req_level[2]),
         LocationLogic(Locations.FactoryTinyMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.tiny] >= l.settings.medal_cb_req_level[2]),
         LocationLogic(Locations.FactoryChunkyMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.chunky] >= l.settings.medal_cb_req_level[2]),
-        LocationLogic(Locations.FactoryDonkeyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.donkey] >= max(1, int(l.settings.medal_cb_req_level[2] >> 1))),
-        LocationLogic(Locations.FactoryDiddyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.diddy] >= max(1, int(l.settings.medal_cb_req_level[2] >> 1))),
-        LocationLogic(Locations.FactoryLankyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.lanky] >= max(1, int(l.settings.medal_cb_req_level[2] >> 1))),
-        LocationLogic(Locations.FactoryTinyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.tiny] >= max(1, int(l.settings.medal_cb_req_level[2] >> 1))),
-        LocationLogic(Locations.FactoryChunkyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.chunky] >= max(1, int(l.settings.medal_cb_req_level[2] >> 1))),
+        LocationLogic(Locations.FactoryDonkeyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.donkey] >= max(1, int(l.settings.medal_cb_req_level[2] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.FactoryDiddyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.diddy] >= max(1, int(l.settings.medal_cb_req_level[2] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.FactoryLankyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.lanky] >= max(1, int(l.settings.medal_cb_req_level[2] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.FactoryTinyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.tiny] >= max(1, int(l.settings.medal_cb_req_level[2] * (l.settings.half_medal_percentage / 100)))),
+        LocationLogic(Locations.FactoryChunkyHalfMedal, lambda l: l.ColoredBananas[Levels.FranticFactory][Kongs.chunky] >= max(1, int(l.settings.medal_cb_req_level[2] * (l.settings.half_medal_percentage / 100)))),
     ], [], [], restart=-1),
 
     # This region serves to set up the entry for the level based on the DK Portal Location
@@ -110,7 +110,7 @@ LogicRegions = {
     ]),
 
     Regions.RandD: Region("R&D", HintRegion.ResearchAndDevelopment, Levels.FranticFactory, True, None, [
-        LocationLogic(Locations.FactoryLankyRandD, lambda l: (((l.trombone or l.CanAccessRNDRoom()) and l.CanSlamSwitch(Levels.FranticFactory, 1)) or (l.CanOStandTBSNoclip() and l.spawn_snags)) and l.islanky),
+        LocationLogic(Locations.FactoryLankyRandD, lambda l: (((l.trombone or l.CanAccessRNDRoom()) and (l.CanSlamSwitch(Levels.FranticFactory, 1) and l.Slam)) or (l.CanOStandTBSNoclip() and l.spawn_snags)) and l.islanky),
         LocationLogic(Locations.Balloon027, lambda l: l.islanky and l.grape and (l.trombone or l.CanAccessRNDRoom())),
         LocationLogic(Locations.FactoryMainEnemy_TunnelToRace0, lambda _: True),
         LocationLogic(Locations.FactoryMainEnemy_TunnelToRace1, lambda _: True),

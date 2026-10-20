@@ -66,15 +66,29 @@ from randomizer.ShuffleBosses import (
 )
 from version import version as randomizer_version
 
+DEFAULT_ITEM_PLAYTHROUGH = {item_id: item.playthrough for item_id, item in ItemList.items()}
+DEFAULT_IMPORTANT_SHARED_MOVES = list(ItemPool.ImportantSharedMoves)
+DEFAULT_JUNK_SHARED_MOVES = list(ItemPool.JunkSharedMoves)
+
+
+def reset_global_item_tables():
+    """Undo resolve_settings' changes to ItemList and ItemPool from earlier Settings objects."""
+    for item_id, playthrough in DEFAULT_ITEM_PLAYTHROUGH.items():
+        ItemList[item_id].playthrough = playthrough
+    ItemPool.ImportantSharedMoves = list(DEFAULT_IMPORTANT_SHARED_MOVES)
+    ItemPool.JunkSharedMoves = list(DEFAULT_JUNK_SHARED_MOVES)
+
 
 class Settings:
     """Class used to store settings for seed generation."""
 
-    def __init__(self, form_data: dict, random=random):
+    def __init__(self, form_data: dict, random=random, seed_salt: str = ""):
         """Init all the settings using the form data to set the flags.
 
         Args:
             form_data (dict): Post data from the html form.
+            seed_salt (str): Server-side secret mixed into the RNG seed only. Seeds whose spoiler
+                is hidden use it so the shipped settings and seed id cannot regenerate the spoiler.
         """
         self.__hash = randomizer_version
         self.public_hash = randomizer_version
@@ -95,7 +109,7 @@ class Settings:
         if self.generate_spoilerlog is None:
             self.generate_spoilerlog = False
         self.random = random
-        self.seed = str(self.seed) + self.__hash + str(json.dumps(form_data))
+        self.seed = str(self.seed) + self.__hash + seed_salt + str(json.dumps(form_data))
         if not self.archipelago:
             self.set_seed()
         self.seed_hash = [self.random.randint(0, 9) for i in range(5)]
@@ -255,11 +269,28 @@ class Settings:
             self.ApplyMusicSelections()
 
         self.resolve_settings()
+        try:
+            self.settings_string = self.to_proto_string()
+        except Exception:
+            logging.getLogger(__name__).exception("Could not build the settings string")
+            self.settings_string = ""
 
-        # Proto serialization moved to only happen when needed (generate_output or Generate_Spoiler)
-        # This avoids loading patching modules during Settings initialization
-        # self.settings_string = self.to_proto_string()
-        self.settings_string = ""  # Will be populated when proto is actually needed
+    @classmethod
+    def unresolved_from_form(cls, form_data: dict) -> "Settings":
+        """Return the user's choices as entered, for settings strings.
+
+        Unlike Settings(form_data), "random" options are not rolled, the RNG is not
+        seeded and no global state changes, so the same form always exports the
+        same string.
+        """
+        settings = cls.__new__(cls)
+        settings.generate_main()
+        settings.generate_progression()
+        settings.generate_misc()
+        settings.form_data = form_data
+        settings.version = version
+        settings.apply_form_data(form_data)
+        return settings
 
     def apply_form_data(self, form_data):
         """Convert and apply the provided form data to this class."""
@@ -273,7 +304,7 @@ class Settings:
                 # Failsafe in case enum conversion didn't happen elsewhere.
                 try:
                     return SettingsMap[keyString][valueString]
-                except ValueError:
+                except (KeyError, ValueError):
                     raise ValueError(f"Value '{valueString}' is invalid for setting '{keyString}'.")
 
         for k, v in form_data.items():
@@ -283,9 +314,11 @@ class Settings:
                 if type(v) is list:
                     settingValue = []
                     for val in v:
-                        settingValue.append(get_enum_value(k, val))
+                        # The UI turns unknown options into null; drop them.
+                        if val is not None:
+                            settingValue.append(get_enum_value(k, val))
                     setattr(self, k, settingValue)
-                else:
+                elif v is not None:
                     settingValue = get_enum_value(k, v)
                     setattr(self, k, settingValue)
             else:
@@ -435,6 +468,7 @@ class Settings:
         self.start_with_slam = False
         self.random_patches = None
         self.random_crates = None
+        self.season5_crate_rando = None
         self.random_fairies = None
         self.random_prices = None
         self.boss_location_rando = None
@@ -613,7 +647,6 @@ class Settings:
 
         # damage multiplier: DamageAmount
         self.damage_amount = DamageAmount.default
-        self.wipe_file_on_death = False
         self.lives = 5
 
         # logic_type: LogicType
@@ -791,6 +824,16 @@ class Settings:
         self.painting_museum_swords = None
         self.painting_treehouse_dolphin = None
         self.painting_treehouse_candy = None
+        self.painting_krool_run = None
+        self.painting_krool_blunderbuss = None
+        self.painting_krool_head = None
+        self.painting_factory_map_lobby = None
+        self.painting_factory_map_production = None
+        self.painting_factory_map_testing = None
+        self.painting_factory_map_rnd = None
+        self.painting_factory_graph = None
+        self.decal_krool = None
+        self.decal_dk = None
 
         #  Misc
         self.generate_spoilerlog = None
@@ -800,6 +843,9 @@ class Settings:
         self.helm_room_bonus_count = HelmBonuses.two
         # self.quality_of_life = None  # Deprecated
         self.wrinkly_available = False
+        self.pause_hints_setting = PauseHintSetting.normal
+        self.pause_hints_lockout_timer = 0
+        self.half_medal_percentage = 50
         self.shorten_boss = False
         self.enable_tag_anywhere = None
         self.krool_phase_order_rando = None
@@ -837,6 +883,7 @@ class Settings:
         self.dim_solved_hints = False
         self.spoiler_include_woth_count = False
         self.spoiler_include_level_order = False
+        self.spoiler_include_blocker_info = False
         self.serious_hints = False
         self.fast_warps = False
         self.dpad_display = DPadDisplays.off
@@ -928,6 +975,7 @@ class Settings:
         }
         self.vanilla_door_rando = False
         self.dos_door_rando = False
+        self.season5_door_rando = False
         self.minigames_list_selected = []
         self.item_rando_list_selected = []
         self.misc_changes_selected = []
@@ -982,6 +1030,22 @@ class Settings:
         self.win_condition_random = False
         self.win_condition_item = WinConditionComplex.get_keys_3_and_8
         self.win_condition_count = 1
+        self.task_1_condition = WinConditionComplex.inactive
+        self.task_1_count = 1
+        self.task_2_condition = WinConditionComplex.inactive
+        self.task_2_count = 1
+        self.task_3_condition = WinConditionComplex.inactive
+        self.task_3_count = 1
+        self.task_4_condition = WinConditionComplex.inactive
+        self.task_4_count = 1
+        self.task_5_condition = WinConditionComplex.inactive
+        self.task_5_count = 1
+        self.task_6_condition = WinConditionComplex.inactive
+        self.task_6_count = 1
+        self.task_7_condition = WinConditionComplex.inactive
+        self.task_7_count = 1
+        self.task_8_condition = WinConditionComplex.inactive
+        self.task_8_count = 1
         self.key_8_helm = False
         self.k_rool_vanilla_requirement = False
         self.random_starting_region = False
@@ -1073,6 +1137,9 @@ class Settings:
         # self.progressive_hint_text = 0  # Deprecated
         self.progressive_hint_count = 0
         self.progressive_hint_algorithm = ProgressiveHintAlgorithm.medium
+        self.hint_door_item = ProgressiveHintItem.off
+        self.hint_door_item_count = 0
+        self.hint_door_item_counts_level = [0] * 7
         # Misc
         self.archipelago = False
 
@@ -1085,6 +1152,7 @@ class Settings:
 
     def resolve_settings(self):
         """Resolve settings which are not directly set through the UI."""
+        reset_global_item_tables()
         self.fast_start_beginning_of_game = True  # Double make sure this is set
         # Correct the invalid items in the starting move lists and identify the total number of starting moves
         guaranteed_starting_moves = []
@@ -1328,6 +1396,12 @@ class Settings:
             ]
             ItemPool.JunkSharedMoves = [Items.ProgressiveAmmoBelt, Items.ProgressiveAmmoBelt]
 
+        # Seasonal door shuffle is exclusive with other hint door shuffles
+        if self.season5_door_rando:
+            self.wrinkly_location_rando = True
+            self.dos_door_rando = False
+            self.vanilla_door_rando = False
+            self.tns_location_rando = True  # 5.0 Seasonal shuffle also needs to cull T&S doors in Factory for technical reasons
         # Dos' Doors requires this to be on - it's a variant on vanilla door shuffle
         if self.dos_door_rando:
             self.vanilla_door_rando = True
@@ -2001,7 +2075,7 @@ class Settings:
                 HelmDoorRandomInfo(1, 1, 0.02),
             ),
             WinConditionComplex.krem_kapture: HelmDoorInfo(
-                1,
+                44,
                 HelmDoorRandomInfo(1, 1, 0.06),
                 HelmDoorRandomInfo(1, 1, 0.03),
             ),
@@ -2087,7 +2161,7 @@ class Settings:
                 data = wincon_items[x].getDifficultyInfo(wc_diff)
                 weight = 0 if data is None else data.selection_weight
                 potential_item_weights.append(weight)
-            selected_item = random.choices(potential_items, weights=potential_item_weights, k=1)[0]
+            selected_item = self.random.choices(potential_items, weights=potential_item_weights, k=1)[0]
             self.win_condition_item = selected_item
             self.win_condition_count = win_con_pool[selected_item]
         if self.win_condition_item in wincon_items.keys():
@@ -2168,9 +2242,9 @@ class Settings:
                 y = None
                 width = None
                 while True:
-                    x = random.randint(32, 192)
-                    y = random.randint(exclusion_y, 170 - exclusion_y)
-                    width = random.choice([1, 2, 2, 3, 3, 4, 4, 5])
+                    x = self.random.randint(32, 192)
+                    y = self.random.randint(exclusion_y, 170 - exclusion_y)
+                    width = self.random.choice([1, 2, 2, 3, 3, 4, 4, 5])
                     x_right = x + 0x10 + (width * 8)
                     is_excluded = False
                     for zone in exclusion_zones:
@@ -2242,7 +2316,7 @@ class Settings:
         else:
             # I mean, I guess this works
             required_key_count = 8 - self.krool_key_count
-        key_8_required = self.krool_access or self.win_condition_item == WinConditionComplex.get_key8
+        key_8_required = self.krool_access or self.HasWinRequirement(WinConditionComplex.get_key8)
         # Remove the need for keys we intend to start with
         if self.select_keys:
             for key in self.starting_keys_list_selected:
@@ -2427,35 +2501,30 @@ class Settings:
 
         # Force win_condition_spawns_ship based on win condition
         # Krool's Challenge always requires beating K. Rool
-        if self.win_condition_item == WinConditionComplex.krools_challenge:
+        if self.HasWinRequirement(WinConditionComplex.krools_challenge):
             self.win_condition_spawns_ship = True
 
         # Some settings (mostly win conditions) require modification of items in order to better generate the spoiler log
-        if self.win_condition_item == WinConditionComplex.req_fairy or self.crown_door_item == BarrierItems.Fairy or self.coin_door_item == BarrierItems.Fairy:
+        if self.HasWinRequirement(WinConditionComplex.req_fairy) or self.crown_door_item == BarrierItems.Fairy or self.coin_door_item == BarrierItems.Fairy:
             ItemList[Items.BananaFairy].playthrough = True
             ItemList[Items.FillerFairy].playthrough = True
-        if self.win_condition_item == WinConditionComplex.req_rainbowcoin or self.crown_door_item == BarrierItems.RainbowCoin or self.coin_door_item == BarrierItems.RainbowCoin:
+        if self.HasWinRequirement(WinConditionComplex.req_rainbowcoin) or self.crown_door_item == BarrierItems.RainbowCoin or self.coin_door_item == BarrierItems.RainbowCoin:
             ItemList[Items.RainbowCoin].playthrough = True
             ItemList[Items.FillerRainbowCoin].playthrough = True
-        if self.win_condition_item == WinConditionComplex.req_bp or self.crown_door_item == BarrierItems.Blueprint or self.coin_door_item == BarrierItems.Blueprint:
+        if self.HasWinRequirement(WinConditionComplex.req_bp) or self.crown_door_item == BarrierItems.Blueprint or self.coin_door_item == BarrierItems.Blueprint:
             for item_index in ItemList:
                 if ItemList[item_index].type == Types.Blueprint:
                     ItemList[item_index].playthrough = True
-        if self.win_condition_item == WinConditionComplex.req_medal or self.crown_door_item == BarrierItems.Medal or self.coin_door_item == BarrierItems.Medal:
+        if self.HasWinRequirement(WinConditionComplex.req_medal) or self.crown_door_item == BarrierItems.Medal or self.coin_door_item == BarrierItems.Medal:
             ItemList[Items.BananaMedal].playthrough = True
             ItemList[Items.FillerMedal].playthrough = True
-        if self.win_condition_item == WinConditionComplex.req_crown or self.crown_door_item == BarrierItems.Crown or self.coin_door_item == BarrierItems.Crown:
+        if self.HasWinRequirement(WinConditionComplex.req_crown) or self.crown_door_item == BarrierItems.Crown or self.coin_door_item == BarrierItems.Crown:
             ItemList[Items.BattleCrown].playthrough = True
             ItemList[Items.FillerCrown].playthrough = True
-        if (
-            self.win_condition_item == WinConditionComplex.req_bean
-            or self.crown_door_item == BarrierItems.Bean
-            or self.coin_door_item == BarrierItems.Bean
-            or Types.Bean in self.shuffled_location_types
-        ):
+        if self.HasWinRequirement(WinConditionComplex.req_bean) or self.crown_door_item == BarrierItems.Bean or self.coin_door_item == BarrierItems.Bean or Types.Bean in self.shuffled_location_types:
             ItemList[Items.Bean].playthrough = True
         if (
-            self.win_condition_item == WinConditionComplex.req_pearl
+            self.HasWinRequirement(WinConditionComplex.req_pearl)
             or self.crown_door_item == BarrierItems.Pearl
             or self.coin_door_item == BarrierItems.Pearl
             or Types.Pearl in self.shuffled_location_types
@@ -2465,6 +2534,7 @@ class Settings:
 
         self.free_trade_items = self.free_trade_setting
         self.free_trade_blueprints = self.free_trade_setting
+        self.free_trade_cbs = False  # TODO: Make this a setting
 
         if IsDDMSSelected(self.misc_changes_selected, MiscChangesSelected.remove_wrinkly_puzzles):
             self.remove_wrinkly_puzzles = True
@@ -2519,6 +2589,17 @@ class Settings:
         elif self.progressive_hint_count > prog_max:
             # Cap at prog max
             self.progressive_hint_count = prog_max
+        #
+        prog_max = prog_hint_max.get(self.hint_door_item, 0)
+        if self.hint_door_item_count <= 0:
+            # Disable progressive hints if hint text is 0, or less than 0
+            self.hint_door_item = ProgressiveHintItem.off
+        elif self.hint_door_item_count > prog_max:
+            # Cap at prog max
+            self.hint_door_item_count = prog_max
+        if self.hint_door_item != ProgressiveHintItem.off:
+            linear_cost_requirements = [int((x + 1) * (self.hint_door_item_count / 7)) for x in range(7)]
+            self.hint_door_item_counts_level = linear_cost_requirements.copy()
 
         self.excluded_bp_locations = []
         if Types.BlueprintBanana in self.shuffled_location_types and self.most_snide_rewards < 40:
@@ -2570,7 +2651,7 @@ class Settings:
         bad_fake_types = [Types.TrainingBarrel, Types.PreGivenMove, Types.Hint]
         is_bad = location.type in bad_fake_types
         if self.ice_traps_damage:
-            if self.damage_amount in (DamageAmount.quad, DamageAmount.ohko) or self.perma_death or self.wipe_file_on_death:
+            if self.damage_amount in (DamageAmount.quad, DamageAmount.ohko) or self.perma_death:
                 is_bad = location.type in bad_fake_types or (location.type == Types.Medal and location.level != Levels.HideoutHelm) or location.type == Types.Shockwave
         return is_bad
 
@@ -2721,8 +2802,8 @@ class Settings:
                 for location in shuffledLocations  # Placing a shop owner in a shop owner location is boring and we don't want to do it ever
                 if spoiler.LocationList[location].type
                 not in (
-                    Types.Shop,
-                    Types.Shockwave,
+                    # Types.Shop,
+                    # Types.Shockwave,
                     Types.PreGivenMove,
                     Types.TrainingBarrel,
                     Types.Climbing,
@@ -3081,6 +3162,29 @@ class Settings:
             kongCageLocations.append(self.random.choice([Locations.DiddyKong, Locations.TinyKong, Locations.ChunkyKong]))
         return kongCageLocations
 
+    def HasWinRequirement(self, win_con: WinConditionComplex) -> bool:
+        """Check whether the win condition, at any point, requires a certain win condition."""
+        if self.win_condition_item == win_con:
+            return True
+        tasks = [
+            self.task_1_condition,
+            self.task_2_condition,
+            self.task_3_condition,
+            self.task_4_condition,
+            self.task_5_condition,
+            self.task_6_condition,
+            self.task_7_condition,
+            self.task_8_condition,
+        ]
+        for task in tasks:
+            if task == win_con:
+                return True
+        return False
+
+    def WinReqRequiresCamera(self) -> bool:
+        """Check whether the win condition requires any win condition hard reliant on owning the fairy camera."""
+        return self.HasWinRequirement(WinConditionComplex.krem_kapture) or self.HasWinRequirement(WinConditionComplex.req_fairy)
+
     def RandomizeStartingLocation(self, spoiler):
         """Randomize the starting point of this seed."""
         if self.random_starting_region_new == RandomStartingRegion.isles_only:
@@ -3422,12 +3526,12 @@ class Settings:
         return json.dumps(self.__dict__)
 
     def to_proto_string(self):
-        """Export settings as a protobuf-encoded base64 string.
+        """Export the settings the user chose as a settings string.
 
         Returns:
             str: Base64-encoded protobuf string representing the settings.
         """
-        return serialize_settings_to_base64(self)
+        return serialize_settings_to_base64(Settings.unresolved_from_form(self.form_data))
 
     def __setattr__(self, name, value):
         """Set an attributes value but only after verifying our hash."""
