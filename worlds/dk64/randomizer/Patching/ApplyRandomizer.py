@@ -26,6 +26,7 @@ from randomizer.Enums.Settings import (
     ShockwaveStatus,
     ShuffleLoadingZones,
     SlamRequirement,
+    TagAnywhere,
     WinConditionComplex,
     WrinklyHints,
 )
@@ -301,7 +302,6 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
 
     boolean_props = [
         BooleanProperties(spoiler.settings.fast_start_beginning_of_game, 0x2E),  # Fast Start Game
-        BooleanProperties(spoiler.settings.enable_tag_anywhere, 0x30),  # Tag Anywhere
         BooleanProperties(spoiler.settings.no_melons, 0x128),  # No Melon Drops
         BooleanProperties(spoiler.settings.bonus_barrel_auto_complete, 0x126),  # Auto-Complete Bonus Barrels
         BooleanProperties(spoiler.settings.warp_to_isles, 0x135),  # Warp to Isles
@@ -348,6 +348,10 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
     ROM_COPY.write(int(spoiler.settings.coin_door_item))
     ROM_COPY.write(spoiler.settings.coin_door_item_count)
 
+    # Tag Anywhere
+    ROM_COPY.seek(sav + 0x30)
+    ROM_COPY.write(int(spoiler.settings.enable_tag_anywhere))
+
     if spoiler.settings.pause_hints_setting == PauseHintSetting.lockout:
         ROM_COPY.seek(sav + 0x136)
         per_hint = (spoiler.settings.pause_hints_lockout_timer * 30) / 4
@@ -388,10 +392,10 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
             else:
                 # Only modify the instance script
                 if pad_type == SwitchType.GunSwitch:
+                    KONG_PELLETS = [48, 36, 42, 43, 38]
                     if pad_kong == Kongs.any:
                         replaceScriptLines(ROM_COPY, slot_data.map_id, slot_data.ids, {f"COND 24 | {KONG_PELLETS[slot_data.default_kong]} 1 0": "COND 16 | 4 1 0"})
                     else:
-                        KONG_PELLETS = [48, 36, 42, 43, 38]
                         replaceScriptLines(ROM_COPY, slot_data.map_id, slot_data.ids, {f"COND 24 | {KONG_PELLETS[slot_data.default_kong]} 1 0": f"COND 24 | {KONG_PELLETS[pad_kong]} 1 0"})
                 elif pad_type in (SwitchType.InstrumentPad, SwitchType.SlamSwitch):
                     if pad_kong == Kongs.any:
@@ -415,16 +419,32 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
                                 f"COND 23 | {control_states[slot_data.default_kong][0]} {control_states[slot_data.default_kong][1]} 0": f"COND 23 | {control_states[pad_kong][0]} {control_states[pad_kong][1]} 0"
                             },
                         )
+                    elif slot == Switches.AztecOKONGPuzzle:
+                        ids = [
+                            0x0C,
+                            0x0D,
+                            0x0E,
+                            0x0F,
+                            0x14,
+                        ]
+                        replaceScriptLines(
+                            ROM_COPY,
+                            slot_data.map_id,
+                            ids,
+                            {
+                                f"COND 23 | {control_states[slot_data.default_kong][0]} {control_states[slot_data.default_kong][1]} 0": f"COND 23 | {control_states[pad_kong][0]} {control_states[pad_kong][1]} 0"
+                            },
+                        )
                     else:
                         replaceScriptLines(ROM_COPY, slot_data.map_id, slot_data.ids, {f"COND 23 | {control_states[slot_data.default_kong][0]} 0 0": f"COND 23 | {control_states[pad_kong][0]} 0 0"})
                         replaceScriptLines(ROM_COPY, slot_data.map_id, slot_data.ids, {f"COND 33 | {control_states[slot_data.default_kong][1]} 0 0": f"COND 33 | {control_states[pad_kong][1]} 0 0"})
                     replaceScriptLines(ROM_COPY, slot_data.map_id, slot_data.ids, {f"COND 24 | {slot_data.default_kong + 2} 1 0": f"COND 24 | {pad_kong + 2} 1 0"})
                 elif pad_type == SwitchType.GunInstrumentCombo:
+                    KONG_PELLETS = [48, 36, 42, 43, 38]
                     if pad_kong == Kongs.any:
                         replaceScriptLines(ROM_COPY, slot_data.map_id, [slot_data.ids[0]], {f"COND 24 | {KONG_PELLETS[slot_data.default_kong]} 1 0": "COND 16 | 4 1 0"})
                         replaceScriptLines(ROM_COPY, slot_data.map_id, [slot_data.ids[1]], {f"COND 25 | {slot_data.default_kong + 2} 0 0": "COND 0 | 0 0 0"})
                     else:
-                        KONG_PELLETS = [48, 36, 42, 43, 38]
                         replaceScriptLines(ROM_COPY, slot_data.map_id, [slot_data.ids[0]], {f"COND 24 | {KONG_PELLETS[slot_data.default_kong]} 1 0": f"COND 24 | {KONG_PELLETS[pad_kong]} 1 0"})
                         replaceScriptLines(ROM_COPY, slot_data.map_id, [slot_data.ids[1]], {f"COND 25 | {slot_data.default_kong + 2} 0 0": f"COND 25 | {pad_kong + 2} 0 0"})
 
@@ -438,7 +458,7 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
     ROM_COPY.seek(sav + 0x1E3)
     ROM_COPY.write(req_val)
 
-    if spoiler.settings.enable_tag_anywhere:
+    if spoiler.settings.enable_tag_anywhere != TagAnywhere.off:
         ta_blocks = {
             Maps.AngryAztec: [0x24],
             Maps.CastleCrypt: [0xD, 0xE, 0xF],
@@ -532,8 +552,8 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
             ROM_COPY.seek(sav + 0x98 + (x * 2))
             ROM_COPY.writeMultipleBytes(getHintRequirementBatch(x, count, spoiler.settings.progressive_hint_algorithm), 2)
     ROM_COPY.seek(sav + 0x115)
-    ROM_COPY.writeMultipleBytes(count, 1)
-
+    # If CBs are divisible by 256, prog hints dont get enabled
+    ROM_COPY.writeMultipleBytes(min(count, 255), 1)
     # Item Locked Hint Doors
     if spoiler.settings.hint_door_item != ProgressiveHintItem.off:
         count = spoiler.settings.hint_door_item_count
@@ -586,7 +606,7 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
     ROM_COPY.write(int(spoiler.settings.activate_all_bananaports))
 
     # Fast GBs - Change jetpac text
-    if IsDDMSSelected(spoiler.settings.faster_checks_selected, FasterChecksSelected.jetpac):
+    if IsDDMSSelected(spoiler.settings.faster_checks_selected, FasterChecksSelected.jetpac) and spoiler.settings.jetpac_custom_minigame is None:
         data = {"textbox_index": ItemPreview.JetpacIntro, "mode": "replace", "search": "5000", "target": "2500"}
         for file in [CompTextFiles.PreviewsFlavor, CompTextFiles.PreviewsNormal]:
             if file in spoiler.text_changes:
@@ -626,7 +646,7 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
         WinConditionComplex.mech_fish: {"index": WinConROM.flag, "flag": 167},
         WinConditionComplex.arcade: {"index": WinConROM.flag, "flag": 132},  # Arcade R2
         WinConditionComplex.jetpac: {"index": WinConROM.flag, "flag": 379},
-        WinConditionComplex.bad_hit_detection_man: {"index": WinConROM.flag, "flag": 660},
+        WinConditionComplex.bad_hit_detection_man: {"index": WinConROM.flag, "flag": 127},
         WinConditionComplex.rareware_gb_check: {"index": WinConROM.flag, "flag": 301},
         WinConditionComplex.blast_courses: {
             "index": WinConROM.custom_item,
@@ -761,6 +781,8 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
             0xE,  # Day Gate - Punch Door
             0x12,  # Day Gate - Snide Area
         ],
+        Maps.ForestMillFront: [0xB],  # Day Gate - Mill Front
+        Maps.ForestMillBack: [0xF],  # Day Gate - Mill Rear
     }
     night_script = {
         Maps.FungiForest: [
@@ -775,11 +797,7 @@ def patching_response(fill_result_or_spoiler, settings=None, rom=None):
             0x46,  # Night Gate - Crown Trapdoor
         ],
         Maps.ForestGiantMushroom: [0x11],  # Night Gate - GMush Interior
-        Maps.ForestMillFront: [0xB],  # Night Gate - Mill Front
-        Maps.ForestMillBack: [
-            0xF,  # Night Gate - Mill Rear
-            0x2,  # Night Gate - Spider Web
-        ],
+        Maps.ForestMillBack: [0x2],  # Night Gate - Spider Web
     }
     time_val = spoiler.settings.fungi_time_internal
     if time_val in fungi_times:

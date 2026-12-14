@@ -47,6 +47,7 @@ from randomizer.Lists.Location import (
     WrinklyHintLocations,
 )
 from randomizer.Lists.MapsAndExits import GetExitId, GetMapId, RegionMapList
+from randomizer.Lists.Multiselectors import CustomMinigameData
 from randomizer.Lists.ShufflableExit import ShufflableExits
 from randomizer.Lists.Songs import song_data
 from randomizer.Lists.Switches import SwitchData
@@ -545,11 +546,14 @@ class Settings:
         self.most_snide_rewards = 25
 
         # In item rando, can any Kong collect any item?
-        self.free_trade_setting = False
+        self.free_trade_setting = FreeTradeSetting.none
 
         # Minigames
         self.arcade_custom_minigame = None
         self.jetpac_custom_minigame = None
+        self.custom_minigames_enabled = False
+        self.arcade_minigame_pool_selected = []
+        self.jetpac_minigame_pool_selected = []
 
     def set_seed(self):
         """Forcibly re-set the random seed to the seed set in the config."""
@@ -847,7 +851,7 @@ class Settings:
         self.pause_hints_lockout_timer = 0
         self.half_medal_percentage = 50
         self.shorten_boss = False
-        self.enable_tag_anywhere = None
+        self.enable_tag_anywhere = TagAnywhere.off
         self.krool_phase_order_rando = None
         self.krool_access = False
         self.win_condition_spawns_ship = False  # 0 = Key-based, 1 = Win condition-based
@@ -895,6 +899,7 @@ class Settings:
         self.crypt_levers = [1, 4, 3]
         self.dartboard_order = [3, 1, 2, 0, 5, 4]  # Orange, Melon, Banana, Crystal, Medal, Ammo Crate
         self.diddy_rnd_doors = [[0] * 4, [0] * 4, [0] * 4]
+        self.misc_movement_changes = False  # Charge jumps
         # self.enemy_rando = False  # Deprecated
         # self.crown_enemy_rando = CrownEnemyRando.off  # Deprecated
         self.crown_enemy_difficulty = CrownEnemyDifficulty.vanilla
@@ -1327,6 +1332,8 @@ class Settings:
         self.tiny_freeing_kong = self.switchsanity_data[Switches.AztecOKONGPuzzle].kong
         self.chunky_freeing_kong = self.switchsanity_data[Switches.FactoryFreeKong].kong
 
+        if self.custom_minigames_enabled:
+            self.resolve_custom_minigames()
         self.wordle_word = None
         if self.arcade_custom_minigame == "wordle" or self.jetpac_custom_minigame == "wordle":
             self.wordle_word = self.random.choice(wordle_words)
@@ -1816,6 +1823,10 @@ class Settings:
                                     self.climbing_status = ClimbingStatus.normal
                                 else:
                                     self.climbing_status = ClimbingStatus.shuffled
+                                if Items.Cannons in guaranteed_starting_moves:
+                                    self.cannon_status = CannonStatus.normal
+                                else:
+                                    self.cannon_status = CannonStatus.shuffled
                                 if self.climbing_status != ClimbingStatus.normal:
                                     item_types.append(Types.Climbing)
                                 if self.cannon_status != CannonStatus.normal:
@@ -2140,6 +2151,7 @@ class Settings:
             ),
             WinConditionComplex.req_bosses: HelmDoorInfo(7),
             WinConditionComplex.req_bonuses: HelmDoorInfo(len(getCompletableBonuses(self))),
+            WinConditionComplex.blast_courses: HelmDoorInfo(7),
         }
         random_win_con_settings = (
             WinConditionComplex.easy_random,
@@ -2166,6 +2178,13 @@ class Settings:
             self.win_condition_count = win_con_pool[selected_item]
         if self.win_condition_item in wincon_items.keys():
             self.win_condition_count = min(self.win_condition_count, wincon_items[self.win_condition_item].absolute_max)
+        if self.win_condition_item == WinConditionComplex.tasks:
+            # Each task has the same cap as the equivalent main win condition
+            for task_index in range(1, 9):
+                task_condition = getattr(self, f"task_{task_index}_condition")
+                if task_condition in wincon_items.keys():
+                    task_count = getattr(self, f"task_{task_index}_count")
+                    setattr(self, f"task_{task_index}_count", min(task_count, wincon_items[task_condition].absolute_max))
 
         # Initial Switch Level Placement - Will be corrected if level order rando is on during the fill process. Disable it for vanilla
         if self.level_randomization == LevelRandomization.vanilla:
@@ -2532,9 +2551,9 @@ class Settings:
             ItemList[Items.Pearl].playthrough = True
             ItemList[Items.FillerPearl].playthrough = True
 
-        self.free_trade_items = self.free_trade_setting
-        self.free_trade_blueprints = self.free_trade_setting
-        self.free_trade_cbs = False  # TODO: Make this a setting
+        self.free_trade_items = self.free_trade_setting != FreeTradeSetting.none
+        self.free_trade_blueprints = self.free_trade_setting != FreeTradeSetting.none
+        self.free_trade_cbs = self.free_trade_setting == FreeTradeSetting.all_cbs
 
         if IsDDMSSelected(self.misc_changes_selected, MiscChangesSelected.remove_wrinkly_puzzles):
             self.remove_wrinkly_puzzles = True
@@ -2645,6 +2664,23 @@ class Settings:
             self.kong_model_lanky = self.random.choice(kong_model_list)
             self.kong_model_tiny = self.random.choice(kong_model_list)
             self.kong_model_chunky = self.random.choice(kong_model_list)
+
+    def resolve_custom_minigames(self):
+        """Pick the minigame DK Arcade and Jetpac will run from their pools."""
+        all_custom = [minigame for minigame in CustomMinigameData if minigame != CustomMinigamesSelected.vanilla]
+
+        def get_pool(selected: list) -> list:
+            # Accepts enum members or raw ints. An empty pool allows every custom minigame
+            pool = [CustomMinigamesSelected(minigame) for minigame in selected]
+            return pool if pool else all_custom.copy()
+
+        arcade_pick = self.random.choice(get_pool(self.arcade_minigame_pool_selected))
+        jetpac_pool = get_pool(self.jetpac_minigame_pool_selected)
+        # Don't give both machines the same custom minigame unless the Jetpac pool leaves no other choice
+        jetpac_choices = [minigame for minigame in jetpac_pool if minigame == CustomMinigamesSelected.vanilla or minigame != arcade_pick]
+        jetpac_pick = self.random.choice(jetpac_choices if jetpac_choices else jetpac_pool)
+        self.arcade_custom_minigame = CustomMinigameData[arcade_pick].bin_name
+        self.jetpac_custom_minigame = CustomMinigameData[jetpac_pick].bin_name
 
     def isBadIceTrapLocation(self, location: Locations):
         """Determine whether an ice trap is safe to house an ice trap outside of individual cases."""
@@ -3023,13 +3059,17 @@ class Settings:
                 # Company coins cannot be on fairies
                 # Keys can be on fairies, but this is staggeringly rare
                 if Types.Key in self.shuffled_location_types and (self.crown_door_item == BarrierItems.Key or self.coin_door_item == BarrierItems.Key):
-                    self.valid_locations[Types.Key].remove(Locations.HelmBananaFairy1)
-                    self.valid_locations[Types.Key].remove(Locations.HelmBananaFairy2)
+                    if Locations.HelmBananaFairy1 in self.valid_locations[Types.Key]:
+                        self.valid_locations[Types.Key].remove(Locations.HelmBananaFairy1)
+                    if Locations.HelmBananaFairy2 in self.valid_locations[Types.Key]:
+                        self.valid_locations[Types.Key].remove(Locations.HelmBananaFairy2)
                 # Medals cannot be on fairies
                 # The big winner: Crowns will not be locked behind a crown door requirement
                 if Types.Crown in self.shuffled_location_types and (self.crown_door_item == BarrierItems.Crown or self.coin_door_item == BarrierItems.Crown):
-                    self.valid_locations[Types.Crown].remove(Locations.HelmBananaFairy1)
-                    self.valid_locations[Types.Crown].remove(Locations.HelmBananaFairy2)
+                    if Locations.HelmBananaFairy1 in self.valid_locations[Types.Crown]:
+                        self.valid_locations[Types.Crown].remove(Locations.HelmBananaFairy1)
+                    if Locations.HelmBananaFairy2 in self.valid_locations[Types.Crown]:
+                        self.valid_locations[Types.Crown].remove(Locations.HelmBananaFairy2)
                 # Fairies are the one exception: these are allowed to be vanilla
                 # Rainbow coins cannot be on fairies
                 # The Bean/Pearls cannot be on fairies (you might be sensing a pattern here)
@@ -3166,6 +3206,9 @@ class Settings:
         """Check whether the win condition, at any point, requires a certain win condition."""
         if self.win_condition_item == win_con:
             return True
+        # Task fields are only used by the tasks win condition, leftover values are ignored
+        if self.win_condition_item != WinConditionComplex.tasks:
+            return False
         tasks = [
             self.task_1_condition,
             self.task_2_condition,

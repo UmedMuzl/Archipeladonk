@@ -56,10 +56,12 @@ LogicRegions = {
         TransitionFront(Regions.Testing, lambda l: (Events.TestingGateOpened in l.Events or l.CanPhase()) and l.climbing),
         TransitionFront(Regions.LowerCore, lambda l: Events.HatchOpened in l.Events or l.CanPhase()),
         TransitionFront(Regions.AlcoveBeyondHatch, lambda l: Events.HatchOpened in l.Events),  # Not sure how easy it is to get there, especially without damage boosting
+        TransitionFront(Regions.SnideHole, lambda l: l.CanPhase() or l.generalclips or l.CanOstandTBSNoclip),
+        TransitionFront(Regions.DarkRoom, lambda l: l.CanPhase() or l.generalclips),
     ]),
 
     Regions.Testing: Region("Testing", HintRegion.Testing, Levels.FranticFactory, True, -1, [
-        LocationLogic(Locations.FactoryDonkeyNumberGame, lambda l: l.CanSlamSwitch(Levels.FranticFactory, 1) and l.isdonkey),
+        LocationLogic(Locations.FactoryDonkeyNumberGame, lambda l: l.CanSlamSwitch(Levels.FranticFactory, 1) and l.isdonkey and l.Slam),
         LocationLogic(Locations.FactoryDiddyBlockTower, lambda l: ((l.spring or l.CanMoontail()) and l.isdiddy), MinigameType.BonusBarrel),
         LocationLogic(Locations.FactoryLankyTestingRoomBarrel, lambda l: (l.balloon or l.monkey_maneuvers) and l.islanky, MinigameType.BonusBarrel),
         LocationLogic(Locations.FactoryTinyDartboard, lambda l: Events.DartsPlayed in l.Events and l.tiny),
@@ -79,19 +81,26 @@ LogicRegions = {
         LocationLogic(Locations.KremKap_FactoryMainEnemy_ToBlockTowerTunnel, lambda l: l.camera),
         LocationLogic(Locations.FactoryDonkeyDKArcade, lambda l: (not l.checkFastCheck(FasterChecksSelected.factory_arcade_round_1)) and (l.CanOStandTBSNoclip() and l.spawn_snags), isAuxiliary=True),
         LocationLogic(Locations.Balloon026, lambda l: l.chunky and l.pineapple),
-        LocationLogic(Locations.Balloon028, lambda l: l.tiny and l.feather),
         LocationLogic(Locations.Balloon033, lambda l: l.donkey and l.coconut),
         LocationLogic(Locations.Balloon036, lambda l: l.tiny and l.feather),
     ], [
         Event(Events.DartsPlayed, lambda l: l.CanSlamSwitch(Levels.FranticFactory, 1) and (l.mini or l.CanPhase()) and l.feather and l.istiny),
-        Event(Events.FactoryW3bTagged, lambda _: True),
         Event(Events.FactoryW5bTagged, lambda _: True),
     ], [
         TransitionFront(Regions.FranticFactoryStart, lambda l: Events.TestingGateOpened in l.Events or l.CanPhase()),
         TransitionFront(Regions.RandD, lambda l: l.climbing),
-        TransitionFront(Regions.Snide, lambda l: l.snideAccess),
         TransitionFront(Regions.FunkyFactory, lambda l: l.funkyAccess),
         TransitionFront(Regions.FactoryBossLobby, lambda l: not l.settings.tns_location_rando),
+    ]),
+
+    Regions.SnideHole: Region("Snide Hole", HintRegion.Testing, Levels.FranticFactory, True, None [
+        LocationLogic(Locations.Balloon028, lambda l: l.tiny and l.feather),
+    ], [
+        Event(Events.FactoryW3bTagged, lambda _: True),
+    ], [
+        TransitionFront(Regions.Testing, lambda l: l.climbing),
+        TransitionFront(Regions.Snide, lambda l: l.snideAccess),
+        TransitionFront(Regions.FranticFactoryStart, lambda l: l.CanPhase() or l.CanOStandTBSNoclip()),
     ]),
 
     Regions.RandDUpper: Region("R&D Upper", HintRegion.ResearchAndDevelopment, Levels.FranticFactory, False, None, [
@@ -104,7 +113,9 @@ LogicRegions = {
         LocationLogic(Locations.Balloon031, lambda l: l.isdonkey and l.coconut),
         LocationLogic(Locations.Balloon034, lambda l: l.isdiddy and l.peanut and (l.guitar or l.CanAccessRNDRoom())),
         LocationLogic(Locations.Balloon038, lambda l: l.ischunky and l.pineapple and ((l.triangle and l.climbing and l.hasMoveSwitchsanity(Switches.FactoryToyMonsterGrate, False)) or l.CanAccessRNDRoom())),
-    ], [], [
+    ], [
+        Event(Events.BHDMCheck, lambda l: ((l.triangle and l.climbing) or l.CanAccessRNDRoom()) and l.punch and l.hunkyChunky and l.ischunky and l.hasMoveSwitchsanity(Switches.FactoryToyMonsterGrate, False)),
+    ], [
         TransitionFront(Regions.ChunkyRoomPlatform, lambda _: True),
         TransitionFront(Regions.RandD, lambda _: True),
     ]),
@@ -156,20 +167,13 @@ LogicRegions = {
     Regions.BeyondHatch: Region("Beyond Hatch", HintRegion.Storage, Levels.FranticFactory, True, -1, [
         LocationLogic(Locations.ChunkyKong, lambda l: Events.ChunkyFreed in l.Events),
         LocationLogic(Locations.FactoryLankyFreeChunky, lambda l: Events.ChunkyFreed in l.Events),
-        LocationLogic(Locations.FactoryChunkyDarkRoom, lambda l: (l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()) and ((l.punch and l.CanSlamSwitch(Levels.FranticFactory, 1)) or l.generalclips) and l.ischunky),
-        LocationLogic(Locations.BreakableFactoryDarkRoom, lambda l: (l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()) and l.Slam and l.chunky),
-        LocationLogic(Locations.RainbowCoin_Location02, lambda l: l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()),
         LocationLogic(Locations.FactoryKasplatStorage, lambda l: not l.settings.kasplat_rando),
         LocationLogic(Locations.MelonCrate_Location04, lambda _: True),
         LocationLogic(Locations.FactoryMainEnemy_CandyCranky0, lambda _: True),
         LocationLogic(Locations.FactoryMainEnemy_CandyCranky1, lambda _: True),
-        LocationLogic(Locations.FactoryMainEnemy_DarkRoom0, lambda l: l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()),
-        LocationLogic(Locations.FactoryMainEnemy_DarkRoom1, lambda l: l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()),
         LocationLogic(Locations.FactoryMainEnemy_StorageRoom, lambda _: True),
         LocationLogic(Locations.KremKap_FactoryMainEnemy_CandyCranky0, lambda l: l.camera),
         LocationLogic(Locations.KremKap_FactoryMainEnemy_CandyCranky1, lambda l: l.camera),
-        LocationLogic(Locations.KremKap_FactoryMainEnemy_DarkRoom0, lambda l: l.camera and (l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase())),
-        LocationLogic(Locations.KremKap_FactoryMainEnemy_DarkRoom1, lambda l: l.camera and (l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase())),
         LocationLogic(Locations.KremKap_FactoryMainEnemy_StorageRoom, lambda l: l.camera),
         LocationLogic(Locations.Balloon032, lambda l: l.donkey and l.coconut),
     ], [
@@ -183,13 +187,27 @@ LogicRegions = {
         TransitionFront(Regions.CandyFactory, lambda l: l.candyAccess),
         TransitionFront(Regions.FactoryStoragePipe, lambda l: (l.islanky and l.handstand) or l.slope_resets),
         TransitionFront(Regions.FactoryBossLobby, lambda l: not l.settings.tns_location_rando),
-        TransitionFront(Regions.FactoryBaboonBlast, lambda l: l.blast and l.isdonkey)  # , Transitions.FactoryMainToBBlast)
+        TransitionFront(Regions.FactoryBaboonBlast, lambda l: l.blast and l.isdonkey),  # , Transitions.FactoryMainToBBlast)
+        TransitionFront(Regions.DarkRoom, lambda l: l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase()),
+    ]),
+
+    Regions.DarkRoom: Region("Factory Dark Room", HintRegion.Storage, Levels.FranticFactory, False, None, [
+        LocationLogic(Locations.FactoryChunkyDarkRoom, lambda l: ((l.punch and l.CanSlamSwitch(Levels.FranticFactory, 1) and l.Slam) or l.generalclips) and l.ischunky),
+        LocationLogic(Locations.BreakableFactoryDarkRoom, lambda l: l.Slam and l.ischunky),
+        LocationLogic(Locations.RainbowCoin_Location02, lambda _: True),
+        LocationLogic(Locations.FactoryMainEnemy_DarkRoom0, lambda _: True),
+        LocationLogic(Locations.FactoryMainEnemy_DarkRoom1, lambda _: True),
+        LocationLogic(Locations.KremKap_FactoryMainEnemy_DarkRoom0, lambda l: l.camera),
+        LocationLogic(Locations.KremKap_FactoryMainEnemy_DarkRoom1, lambda l: l.camera),
+    ], [], [
+        TransitionFront(Regions.BeyondHatch, lambda l: l.hasMoveSwitchsanity(Switches.FactoryDarkRoomGrate, False) or l.CanPhase())
     ]),
 
     Regions.FactoryStoragePipe: Region("Factory Storage Pipe", HintRegion.Storage, Levels.FranticFactory, False, None, [], [
         Event(Events.ChunkyFreed, lambda l: l.CanFreeChunky())
     ], [
         TransitionFront(Regions.BeyondHatch, lambda _: True),
+        TransitionFront(Regions.FactoryArcadePole, lambda l: l.CanPhase(), Transitions.FactoryStorageToArcade, isGlitchTransition=True),
     ]),
 
     # Fake region because actually getting out of the loading zone requires Climbing
@@ -205,6 +223,7 @@ LogicRegions = {
         LocationLogic(Locations.FactoryDonkeyDKArcade, lambda l: not l.checkFastCheck(FasterChecksSelected.factory_arcade_round_1) and (Events.ArcadeLeverSpawned in l.Events and l.grab and l.isdonkey)),
     ], [
         Event(Events.FactoryW5aTagged, lambda _: True),
+        Event(Events.ArcadeR2Check, lambda l: Events.ArcadeLeverSpawned in l.Events and l.grab and l.isdonkey and (l.GetCoins(Kongs.donkey) >= 2)),
     ], [
         TransitionFront(Regions.FactoryArcadePole, lambda _: True),
     ]),

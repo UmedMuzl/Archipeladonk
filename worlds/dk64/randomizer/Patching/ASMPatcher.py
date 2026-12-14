@@ -95,9 +95,8 @@ BOULDERS_DONT_DESTROY = True
 CAN_THROW_KEGS = True
 CAN_THROW_APPLES = True
 DISABLE_LONG_JUMP = False
-TS = True
+TURF_SURF = False
 TEST_HUNKY_FIX = False
-BETTER_JUMPS = True
 INSTANCE_SCRIPT_ADJUSTMENTS = True
 PIANO_SFX_RANDO = True
 
@@ -777,7 +776,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
         val = -1
         if x < len(enabled_screens):
             val = enabled_screens[x]
-        writeValue(ROM_COPY, enabled_pause_rom + x, Overlay.Custom, val, offset_dict, True)
+        writeValue(ROM_COPY, enabled_pause_rom + x, Overlay.Custom, val, offset_dict, 1, True)
 
     kong_model_setting_values = [
         settings.kong_model_dk,
@@ -1004,9 +1003,10 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeValue(ROM_COPY, 0x806F90C8, Overlay.Static, 0x24040000 | (20 * 150), offset_dict, 4)  # set min coconuts to 3000 (20 crystals)
 
     # Damage mask
-    damage_addrs = [0x806EE138, 0x806EE330, 0x806EE480, 0x806EEA20, 0x806EEEA4, 0x806EF910, 0x806EF9D0, 0x806F5860]
+    damage_addrs = [0x806EE138, 0x806EE330, 0x806EE480, 0x806EEA20, 0x806EF910, 0x806EF9D0, 0x806F5860]
     for addr in damage_addrs:
         writeFunction(ROM_COPY, addr, Overlay.Static, "applyDamageMask", offset_dict)
+    writeFunction(ROM_COPY, 0x806EEEA4, Overlay.Static, "applyKnockbackDamage", offset_dict)  # takeDamage: also sends Knockback Link
     writeFunction(ROM_COPY, 0x80031524, Overlay.Boss, "applyDamageMask", offset_dict)
 
     writeFunction(ROM_COPY, 0x806D2FC0, Overlay.Static, "fixRBSlowTurn", offset_dict)  # Slow Turn Fix
@@ -2298,7 +2298,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     writeValue(ROM_COPY, 0x806010DE, Overlay.Static, getLo(MUSIC_MIDI_OFFSET), offset_dict)
     writeValue(ROM_COPY, 0x806010EE, Overlay.Static, (SONG_COUNT + 1) * 4, offset_dict)
 
-    if TS:
+    if TURF_SURF:
         writeValue(ROM_COPY, 0x8074B00C, Overlay.Static, -1, offset_dict, 2, True)  # Allow any kongs to pick up boulders
         for x in range(5):
             writeFloat(ROM_COPY, 0x807532D4 + (4 * x), Overlay.Static, 140, offset_dict)  # Speed up carry speed
@@ -2315,7 +2315,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     if TEST_HUNKY_FIX:
         writeValue(ROM_COPY, 0x8067185A, Overlay.Static, 0x64, offset_dict)
         writeValue(ROM_COPY, 0x80671814, Overlay.Static, 0, offset_dict, 4)
-    if BETTER_JUMPS:
+    if settings.misc_movement_changes:
         writeValue(ROM_COPY, 0x806E1C6C, Overlay.Static, 0, offset_dict, 4)
 
     # Cannon code w/ flag check
@@ -2694,7 +2694,7 @@ def patchAssembly(ROM_COPY: LocalROM, spoiler):
     if not settings.disable_racing_patches:
         writeValue(ROM_COPY, 0x806D0328, Overlay.Static, 0x1000, offset_dict)  # Disable Fungi OSprint Slowdown
         writeValue(ROM_COPY, 0x806CBE04, Overlay.Static, 0x1000, offset_dict)  # Disable Fungi OSprint Slowdown
-        if not TS:
+        if not TURF_SURF:
             writeFloat(ROM_COPY, 0x807532E4, Overlay.Static, 90, offset_dict)  # Set Chunky pickup speed to 90 (instead of 100)
         writeValue(ROM_COPY, 0x806BEB76, Overlay.Static, 0x3FE8, offset_dict)  # Tone down the rabbit race 1 speed to 0.75x rather than 1.0x
 

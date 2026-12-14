@@ -20,6 +20,7 @@ from randomizer.Enums.Settings import (
     BananaportRando,
     BLockerSetting,
     DKPortalRando,
+    FreeTradeSetting,
     GlitchesSelected,
     LogicType,
     HardBossesSelected,
@@ -52,7 +53,7 @@ from randomizer.Lists.Minigame import (
     TrainingMinigameLocations,
     MinigameSelector,
 )
-from randomizer.Lists.Multiselectors import FasterCheckSelector, RemovedBarrierSelector, QoLSelector, BossesSelector
+from randomizer.Lists.Multiselectors import FasterCheckSelector, RemovedBarrierSelector, QoLSelector, BossesSelector, CustomMinigameSelector, getCustomMinigameName
 from randomizer.Lists.EnemyTypes import EnemySelector, enemy_location_list
 from randomizer.Lists.WrinklyHints import HintSet
 from randomizer.Logic import CollectibleRegionsOriginal, LogicVarHolder, RegionsOriginal
@@ -149,7 +150,7 @@ class Spoiler:
             Items.PhotoKosha,
             Items.PhotoKremling,
             Items.PhotoKrossbones,
-            Items.PhotoMrDice0,
+            # Items.PhotoMrDice0,  # Only in the Toy Monster fight
             Items.PhotoMrDice1,
             Items.PhotoMushroomMan,
             Items.PhotoPufftup,
@@ -368,7 +369,7 @@ class Spoiler:
         settings["Complex Level Order"] = self.settings.hard_level_progression
         settings["Progressive Switch Strength"] = self.settings.alter_switch_allocation
         settings["Switchsanity"] = self.settings.switchsanity_enabled
-        settings["Free Trade Agreement"] = self.settings.free_trade_setting
+        settings["Free Trade Agreement"] = FreeTradeSetting(self.settings.free_trade_setting).name
         settings["Randomize Pickups"] = self.settings.randomize_pickups
         settings["Randomize Patches"] = self.settings.random_patches
         settings["Randomize Crates"] = self.settings.random_crates
@@ -420,7 +421,7 @@ class Spoiler:
         settings["Fast Start"] = self.settings.fast_start_beginning_of_game
         settings["Helm Setting"] = self.settings.helm_setting.name
         settings["Helm Room Bonus Count"] = int(self.settings.helm_room_bonus_count)
-        settings["Tag Anywhere"] = self.settings.enable_tag_anywhere
+        settings["Tag Anywhere"] = self.settings.enable_tag_anywhere.name
         settings["Kongless Hint Doors"] = self.settings.wrinkly_available
         settings["Quality of Life"] = self.dumpMultiselector(self.settings.misc_changes_selected, QoLSelector)
         settings["Fast GBs"] = self.dumpMultiselector(self.settings.faster_checks_selected, FasterCheckSelector)
@@ -429,6 +430,9 @@ class Spoiler:
         settings["Random Win Condition"] = self.settings.win_condition_random
         if not self.settings.win_condition_random:
             wc_count = self.settings.win_condition_count
+            if self.settings.win_condition_item == WinConditionComplex.tasks:
+                # The tasks win condition doesn't use the count, show how many tasks are active instead
+                wc_count = len([i for i in range(1, 9) if getattr(self.settings, f"task_{i}_condition") != WinConditionComplex.inactive])
             win_con_name_table = {
                 WinConditionComplex.beat_krool: "Beat K. Rool",
                 WinConditionComplex.get_key8: "Acquire Key 8",
@@ -474,6 +478,10 @@ class Spoiler:
         settings["No Joke Hints"] = self.settings.serious_hints
         settings["Item Reward Previews"] = self.settings.item_reward_previews
         settings["Bonus Barrel Rando"] = self.dumpMultiselector(self.settings.minigames_list_selected, MinigameSelector)
+        settings["Custom Arcade Minigames"] = self.settings.custom_minigames_enabled
+        if self.settings.custom_minigames_enabled:
+            settings["DK Arcade Minigame Pool"] = self.dumpMultiselector(self.settings.arcade_minigame_pool_selected, CustomMinigameSelector) or "All custom minigames"
+            settings["Jetpac Minigame Pool"] = self.dumpMultiselector(self.settings.jetpac_minigame_pool_selected, CustomMinigameSelector) or "All custom minigames"
         if any(self.settings.enemies_selected):
             value_lst = [x.name for x in self.settings.enemies_selected]
             settings["Enemy Rando"] = [enemy["name"] for enemy in EnemySelector if enemy["value"] in value_lst]
@@ -534,6 +542,9 @@ class Spoiler:
         humanspoiler["Requirements"]["Kong Puzzles"]["Llama Temple Puzzle Solver"] = ItemList[ItemFromKong(self.settings.lanky_freeing_kong)].name
         humanspoiler["Requirements"]["Kong Puzzles"]["Factory Kong Puzzle Solver"] = ItemList[ItemFromKong(self.settings.chunky_freeing_kong)].name
         humanspoiler["Requirements"]["Miscellaneous"]["Jetpac Medal Requirement"] = self.settings.medal_requirement
+        if self.settings.custom_minigames_enabled:
+            humanspoiler["Requirements"]["Miscellaneous"]["DK Arcade Minigame"] = getCustomMinigameName(self.settings.arcade_custom_minigame)
+            humanspoiler["Requirements"]["Miscellaneous"]["Jetpac Minigame"] = getCustomMinigameName(self.settings.jetpac_custom_minigame)
         race_maps = {
             Maps.JapesMinecarts: "Japes Minecart",
             Maps.AztecTinyRace: "Aztec Beetle Race",

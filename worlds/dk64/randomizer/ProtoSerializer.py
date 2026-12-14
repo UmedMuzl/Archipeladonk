@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Tuple, TYPE_CHECKING
 from randomizer.Enums.Items import Items
 from randomizer.Enums.Kongs import Kongs
-from randomizer.Enums.Settings import HardBossesSelected, HardModeSelected, HelmDoorItem, MiscChangesSelected, SlamRequirement
+from randomizer.Enums.Settings import FreeTradeSetting, HardBossesSelected, HardModeSelected, HelmDoorItem, MiscChangesSelected, SlamRequirement, TagAnywhere
 from randomizer.Enums.Types import BarrierItems
 
 from randomizer.proto_gen import (
@@ -89,7 +89,6 @@ MAX_SETTINGS_BYTES = 1 << 14
 
 def settings_to_proto(settings: "Settings") -> settings_pb2.SettingsInfo:
     """Convert a Settings object to a SettingsInfo protobuf message."""
-
     proto = settings_pb2.SettingsInfo()
     _populate_item_settings(settings, proto.item_settings)
     _populate_requirement_settings(settings, proto.requirement_settings)
@@ -104,7 +103,6 @@ def settings_to_proto(settings: "Settings") -> settings_pb2.SettingsInfo:
 
 def proto_to_settings(proto: settings_pb2.SettingsInfo, settings: "Settings") -> None:
     """Apply settings from a SettingsInfo protobuf message to a Settings object."""
-
     _apply_item_settings(proto.item_settings, settings)
     _apply_requirement_settings(proto.requirement_settings, settings)
     _apply_overworld_settings(proto.overworld_settings, settings)
@@ -388,7 +386,11 @@ def _populate_requirement_settings(settings: "Settings", proto: requirement_sett
 
     proto.smaller_shops = bool(settings.smaller_shops)
     proto.tooie_style_shops = bool(settings.shops_dont_cost)
-    proto.free_trade_agreement = bool(settings.free_trade_setting)
+    # Free trade is stored as two bools so settings strings from before All + CBs still decode
+    free_trade = FreeTradeSetting(settings.free_trade_setting)
+    proto.free_trade_agreement = free_trade != FreeTradeSetting.none
+    if free_trade == FreeTradeSetting.all_cbs:
+        proto.free_trade_cbs = True
 
     if settings.remove_barriers_selected:
         proto.removed_barriers.extend(_enum_values(settings.remove_barriers_selected))
@@ -447,7 +449,12 @@ def _apply_requirement_settings(proto: requirement_settings_pb2.RequirementSetti
 
     settings.smaller_shops = bool(proto.smaller_shops)
     settings.shops_dont_cost = bool(proto.tooie_style_shops)
-    settings.free_trade_setting = bool(proto.free_trade_agreement)
+    if proto.free_trade_cbs:
+        settings.free_trade_setting = FreeTradeSetting.all_cbs
+    elif proto.free_trade_agreement:
+        settings.free_trade_setting = FreeTradeSetting.all
+    else:
+        settings.free_trade_setting = FreeTradeSetting.none
     settings.remove_barriers_selected = list(proto.removed_barriers)
     settings.galleon_water = proto.galleon_water
     settings.fungi_time = proto.fungi_time
@@ -583,6 +590,15 @@ def _populate_overworld_settings(settings: "Settings", proto: overworld_settings
     proto.auto_complete_bonus_barrels = bool(settings.bonus_barrel_auto_complete)
     proto.alternate_minecart_mayhem = bool(settings.alt_minecart_mayhem)
 
+    # Custom arcade minigames. Left unset when untouched so existing settings strings don't change
+    custom_minigames_enabled = bool(getattr(settings, "custom_minigames_enabled", False))
+    arcade_minigame_pool = getattr(settings, "arcade_minigame_pool_selected", None) or []
+    jetpac_minigame_pool = getattr(settings, "jetpac_minigame_pool_selected", None) or []
+    if custom_minigames_enabled or arcade_minigame_pool or jetpac_minigame_pool:
+        proto.custom_minigames.enabled = custom_minigames_enabled
+        proto.custom_minigames.arcade_pool.extend(_enum_values(arcade_minigame_pool))
+        proto.custom_minigames.jetpac_pool.extend(_enum_values(jetpac_minigame_pool))
+
     # Difficulty
     proto.no_heals = bool(getattr(settings, "no_healing", False))
     proto.no_melon_slice_drops = bool(getattr(settings, "no_melons", False))
@@ -660,6 +676,10 @@ def _apply_overworld_settings(proto: overworld_settings_pb2.OverworldSettings, s
     settings.disable_hard_minigames = bool(proto.disable_hard_minigames)
     settings.bonus_barrel_auto_complete = bool(proto.auto_complete_bonus_barrels)
     settings.alt_minecart_mayhem = bool(proto.alternate_minecart_mayhem)
+
+    settings.custom_minigames_enabled = bool(proto.custom_minigames.enabled)
+    settings.arcade_minigame_pool_selected = list(proto.custom_minigames.arcade_pool)
+    settings.jetpac_minigame_pool_selected = list(proto.custom_minigames.jetpac_pool)
 
     settings.no_healing = bool(proto.no_heals)
     settings.no_melons = bool(proto.no_melon_slice_drops)
@@ -861,7 +881,6 @@ def _apply_endgame_settings(proto: endgame_settings_pb2.EndgameSettings, setting
 
 # (QoL proto bool, Settings attribute) pairs for simple passthroughs.
 _QOL_BOOL_FIELDS: Tuple[Tuple[str, str], ...] = (
-    ("tag_anywhere", "enable_tag_anywhere"),
     ("fast_warps", "fast_warps"),
     ("portal_numbers", "portal_numbers"),
     ("item_reward_previews", "item_reward_previews"),
@@ -872,6 +891,10 @@ _QOL_BOOL_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("disable_racing_patches", "disable_racing_patches"),
     ("less_fragile_boulders", "less_fragile_boulders"),
 )
+
+# Default proto strings to TagAnywhere.on
+TAG_ANYWHERE_TO_PROTO: Dict[int, int] = {TagAnywhere.off: 0, TagAnywhere.on: 1, TagAnywhere.restricted: 2}
+PROTO_TO_TAG_ANYWHERE: Dict[int, TagAnywhere] = {v: k for k, v in TAG_ANYWHERE_TO_PROTO.items()}
 
 # Proto bool fields on misc_changes. Each name must match a
 # MiscChangesSelected enum member.
@@ -932,6 +955,7 @@ def _populate_qol_settings(settings: "Settings", proto: qol_settings_pb2.Quality
     proto.enemy_kill_crown_timer = bool(getattr(settings, "enemy_kill_crown_timer", False))
 
     proto.cutscene_skips = settings.more_cutscene_skips
+    proto.tag_anywhere = TAG_ANYWHERE_TO_PROTO.get(settings.enable_tag_anywhere, 0)
 
     # MiscChanges: each proto bool mirrors an enum member of MiscChangesSelected.
     for field in _MISC_CHANGES_FIELDS:
@@ -969,6 +993,7 @@ def _apply_qol_settings(proto: qol_settings_pb2.QualityOfLifeSettings, settings:
     settings.enemy_kill_crown_timer = bool(proto.enemy_kill_crown_timer)
 
     settings.more_cutscene_skips = proto.cutscene_skips
+    settings.enable_tag_anywhere = PROTO_TO_TAG_ANYWHERE.get(proto.tag_anywhere, TagAnywhere.off)
 
     settings.misc_changes_selected = [MiscChangesSelected[field] for field in _MISC_CHANGES_FIELDS if getattr(proto.misc_changes, field)]
 
@@ -1663,6 +1688,23 @@ PATCH_RESOLVED_SETTINGS: Tuple[str, ...] = (
     "medal_requirement",
     "rareware_gb_fairies",
     "mermaid_gb_pearls",
+    # Win condition tasks
+    "task_1_condition",
+    "task_1_count",
+    "task_2_condition",
+    "task_2_count",
+    "task_3_condition",
+    "task_3_count",
+    "task_4_condition",
+    "task_4_count",
+    "task_5_condition",
+    "task_5_count",
+    "task_6_condition",
+    "task_6_count",
+    "task_7_condition",
+    "task_7_count",
+    "task_8_condition",
+    "task_8_count",
     # Random world state
     "fungi_time_internal",
     "galleon_water_internal",
@@ -1673,6 +1715,10 @@ PATCH_RESOLVED_SETTINGS: Tuple[str, ...] = (
     "kong_model_lanky",
     "kong_model_tiny",
     "kong_model_chunky",
+    # Custom arcade minigames
+    "arcade_custom_minigame",
+    "jetpac_custom_minigame",
+    "wordle_word",
 )
 
 # randomizer.Enums modules whose enum classes may appear in resolved settings.

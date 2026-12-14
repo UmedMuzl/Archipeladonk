@@ -123,7 +123,7 @@ LogicRegions = {
     ]),
 
     Regions.TempleUnderwater: Region("Temple Underwater", HintRegion.TinyTemple, Levels.AngryAztec, False, -1, [
-        LocationLogic(Locations.AztecTinyKlaptrapRoom, lambda l: ((l.mini and l.istiny) or l.CanPhase() or l.generalclips or l.CanPhaseswim())),
+        LocationLogic(Locations.AztecTinyKlaptrapRoom, lambda l: (l.swim and ((l.mini and l.istiny) or l.CanPhase() or l.generalclips)) or l.CanPhaseswim()),
         LocationLogic(Locations.KremKap_AztecTempleEnemy_Underwater, lambda l: l.camera),
     ], [], [
         TransitionFront(Regions.TempleStart, lambda l: Events.AztecIceMelted in l.Events),
@@ -185,7 +185,7 @@ LogicRegions = {
     ]),
 
     Regions.AngryAztecMain: Region("Angry Aztec Main", HintRegion.OasisAndTotem, Levels.AngryAztec, True, -1, [
-        LocationLogic(Locations.AztecDiddyRamGongs, lambda l: l.charge and l.jetpack and l.diddy),
+        LocationLogic(Locations.AztecDiddyRamGongs, lambda l: l.hasMoveSwitchsanity(Switches.AztecGongTower, False) and l.jetpack and l.diddy),
         LocationLogic(Locations.AztecDiddyVultureRace, lambda l: l.jetpack and l.diddy),
         LocationLogic(Locations.MelonCrate_Location06, lambda l: (l.jetpack and l.isdiddy) or l.CanMoonkick()),
         LocationLogic(Locations.MelonCrate_Location07, lambda _: True),
@@ -216,7 +216,7 @@ LogicRegions = {
         TransitionFront(Regions.LankyTempleEntrance, lambda l: (Events.FedTotem in l.Events and l.grape and l.islanky) or l.CanPhase(), Transitions.AztecMainToLanky),
         TransitionFront(Regions.TinyTempleEntrance, lambda l: (Events.FedTotem in l.Events and l.feather and l.istiny) or l.CanPhase(), Transitions.AztecMainToTiny),
         TransitionFront(Regions.ChunkyTempleEntrance, lambda l: (Events.FedTotem in l.Events and l.pineapple and l.ischunky) or l.CanPhase() or (l.generalclips and l.ischunky and l.hunkyChunky), Transitions.AztecMainToChunky),
-        TransitionFront(Regions.AztecTinyRace, lambda l: l.charge and l.jetpack and l.diddy and l.mini and l.saxophone and l.istiny, Transitions.AztecMainToRace),
+        TransitionFront(Regions.AztecTinyRace, lambda l: l.hasMoveSwitchsanity(Switches.AztecGongTower, False) and l.jetpack and l.diddy and l.mini and l.saxophone and l.istiny, Transitions.AztecMainToRace),
         TransitionFront(Regions.LlamaTemple, lambda l: l.canOpenLlamaTemple() or l.CanPhase() or (l.generalclips and (l.isdonkey or l.isdiddy or l.istiny or l.ischunky)), Transitions.AztecMainToLlama),
         TransitionFront(Regions.AztecBaboonBlast, lambda l: l.blast and l.isdonkey),  # , Transitions.AztecMainToBBlast),
         TransitionFront(Regions.Snide, lambda l: l.snideAccess),
@@ -378,7 +378,7 @@ LogicRegions = {
     ),
 
     Regions.LlamaTemple: Region("Llama Temple", HintRegion.LlamaTemple, Levels.AngryAztec, True, -1, [
-        LocationLogic(Locations.LankyKong, lambda l: l.CanFreeLanky()),
+        LocationLogic(Locations.LankyKong, lambda l: l.CanFreeLanky() and l.hasMoveSwitchsanity(Switches.AztecLlamaPuzzle)),
         LocationLogic(Locations.AztecDonkeyFreeLanky, lambda l: l.CanFreeLanky()),
         LocationLogic(Locations.AztecLankyLlamaTempleBarrel, lambda l: l.trombone and ((l.handstand and l.islanky) or (l.settings.free_trade_items and ((l.istiny and ((l.twirl and l.monkey_maneuvers) or l.slope_resets)) or l.CanMoonkick()))), MinigameType.BonusBarrel),
         LocationLogic(Locations.AztecBananaFairyLlamaTemple, lambda l: l.camera),

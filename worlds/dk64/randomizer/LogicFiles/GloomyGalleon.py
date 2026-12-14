@@ -87,7 +87,7 @@ LogicRegions = {
     Regions.GalleonBeyondPineappleGate: Region("Galleon Beyond Pineapple Gate", HintRegion.GalleonCaverns, Levels.GloomyGalleon, False, None, [
         LocationLogic(Locations.GalleonChunkyCannonGame, lambda l: l.CanGetOnCannonGamePlatform() and l.ischunky and l.barrels),
         LocationLogic(Locations.GalleonKasplatCannons, lambda l: not l.settings.kasplat_rando and l.CanGetOnCannonGamePlatform()),
-        LocationLogic(Locations.Balloon048, lambda l: l.ischunky and l.pineapple and l.CanGetOnCannonGamePlatform()),
+        LocationLogic(Locations.Balloon048, lambda l: l.ischunky and l.pineapple and l.CanGetOnCannonGamePlatform() and l.swim),
     ], [], [
         TransitionFront(Regions.GloomyGalleonStart, lambda l: Events.GalleonCannonRoomOpened in l.Events or l.CanPhaseswim() or (l.CanPhase() and l.CanGetOnCannonGamePlatform())),
         TransitionFront(Regions.Shipyard, lambda l: (l.CanPhaseswim() or (l.CanPhase() and l.CanGetOnCannonGamePlatform())) and (not l.IsLavaWater() or l.Melons >= 2)),
@@ -199,8 +199,8 @@ LogicRegions = {
         LocationLogic(Locations.GalleonKasplatNearSub, lambda l: not l.settings.kasplat_rando),
         LocationLogic(Locations.MelonCrate_Location05, lambda _: True),
         LocationLogic(Locations.KremKap_GalleonNPC_Seal, lambda l: l.camera and Events.SealReleased in l.Events),
-        LocationLogic(Locations.Balloon039, lambda l: l.diddy and l.peanut),
-        LocationLogic(Locations.Balloon043, lambda l: l.chunky and l.pineapple),
+        LocationLogic(Locations.Balloon039, lambda l: l.diddy and l.peanut and (l.swim or l.hard_shooting)),
+        LocationLogic(Locations.Balloon043, lambda l: l.chunky and l.pineapple and (l.swim or l.hard_shooting)),
         LocationLogic(Locations.Balloon049, lambda l: l.chunky and l.pineapple and l.swim),
         LocationLogic(Locations.Balloon050, lambda l: l.lanky and l.grape and l.swim),
     ], [
@@ -301,7 +301,9 @@ LogicRegions = {
 
     Regions.Mechafish: Region("Mechafish", HintRegion.ShipyardOutskirts, Levels.GloomyGalleon, False, -1, [
         LocationLogic(Locations.GalleonDiddyMechafish, lambda l: l.HasGun(Kongs.diddy) or (l.settings.free_trade_items and l.HasGun(Kongs.any))),
-    ], [], [
+    ], [
+        Event(Events.MechFishCheck, lambda l: l.HasGun(Kongs.diddy) or (l.settings.free_trade_items and l.HasGun(Kongs.any))),
+    ], [
         TransitionFront(Regions.ShipyardUnderwater, lambda _: True, Transitions.GalleonMechFishToShipyard)
     ]),
 

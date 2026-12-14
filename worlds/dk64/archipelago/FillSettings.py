@@ -8,6 +8,7 @@ from typing import Any
 from random import Random
 
 from BaseClasses import MultiWorld
+from Options import OptionError
 from randomizer.Settings import Settings
 from randomizer.Enums.Settings import (
     ActivateAllBananaports,
@@ -15,10 +16,12 @@ from randomizer.Enums.Settings import (
     BLockerSetting,
     CBRequirement,
     CrownEnemyDifficulty,
+    CustomMinigamesSelected,
     DamageAmount,
     DKPortalRando,
     ExtraCutsceneSkips,
     FasterChecksSelected,
+    FreeTradeSetting,
     FungiTimeSetting,
     GalleonWaterSetting,
     GlitchesSelected,
@@ -36,6 +39,7 @@ from randomizer.Enums.Settings import (
     MicrohintsEnabled,
     MinigamesListSelected,
     MiscChangesSelected,
+    ProgressiveHintAlgorithm,
     ProgressiveHintItem,
     PuzzleRando,
     RandomStartingRegion,
@@ -50,6 +54,8 @@ from randomizer.Enums.Settings import (
     TroffSetting,
     WrinklyHints,
     KroolInBossPool,
+    TagAnywhere,
+    WinConditionComplex,
 )
 from randomizer.Enums.Items import Items as DK64RItems
 from randomizer.Enums.Types import Types
@@ -69,9 +75,10 @@ from archipelago.Options import (
     KroolShuffle,
     DKPortalLocationRando,
     RandomStartingLocation,
+    LoadingZoneRando,
     DK64Options,
 )
-from archipelago.Goals import GOAL_MAPPING, QUANTITY_GOALS, calculate_quantity
+from archipelago.Goals import GOAL_MAPPING, QUANTITY_GOALS, build_goal_tasks, calculate_quantity
 from archipelago.Logic import logic_item_name_to_id
 
 
@@ -127,7 +134,7 @@ def get_default_settings() -> dict[str, Any]:
         "dk_portal_location_rando_v2": DKPortalRando.off,
         "dos_door_rando": False,
         "enable_shop_hints": True,
-        "enable_tag_anywhere": True,
+        "enable_tag_anywhere": TagAnywhere.on,
         "enemies_selected": [],
         "enemy_kill_crown_timer": True,
         "enemy_speed_rando": False,
@@ -152,7 +159,7 @@ def get_default_settings() -> dict[str, Any]:
             FasterChecksSelected.arcade,
         ],
         "filler_items_selected": [ItemRandoFiller.junkitem],
-        "free_trade_setting": True,
+        "free_trade_setting": FreeTradeSetting.all,
         "fungi_time": FungiTimeSetting.dusk,
         "generate_spoilerlog": True,
         "hard_bosses_selected": [],
@@ -380,6 +387,8 @@ def handle_fake_generation_settings(settings: Settings, multiworld: MultiWorld) 
                 settings.tricks_selected = passthrough["TricksSelected"]
                 settings.glitches_selected = passthrough["GlitchesSelected"]
                 settings.open_lobbies = passthrough["OpenLobbies"]
+                settings.free_trade_cbs = passthrough.get("FreeTradeCBs", False)
+                settings.decoupled_loading_zones = passthrough.get("DecoupledLoadingZones", False)
                 settings.starting_key_list = passthrough["StartingKeyList"]
                 settings.galleon_water = GalleonWaterSetting[passthrough["GalleonWater"]]
                 settings.galleon_water_internal = GalleonWaterSetting[passthrough["GalleonWater"]]
@@ -428,6 +437,17 @@ def handle_fake_generation_settings(settings: Settings, multiworld: MultiWorld) 
                     settings.ut_dk_portal_locations = passthrough["DKPortalLocations"]
 
 
+def generate_from_parsed_range(option_value: str, min: int, max: int, random: Random):
+    """Randomize an OptionDict range value, either within a given range or from min (inclusive) to max (exclusive)."""
+    try:
+        result = int(option_value)
+        return result
+    except (TypeError, ValueError):
+        upper_bound = max if option_value == "random" else int(option_value.split("-")[1]) + 1
+        lower_bound = min if option_value == "random" else int(option_value.split("-")[0])
+        return random.randrange(lower_bound, upper_bound)
+
+
 def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Random) -> Settings:
     """Fill and configure all DK64 settings."""
     # Start with default settings
@@ -448,6 +468,7 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     settings_dict["helm_phase_count"] = options.helm_phase_count.value
     settings_dict["krool_phase_count"] = options.krool_phase_count.value
     settings_dict["level_randomization"] = LevelRandomization.loadingzone if options.loading_zone_rando.value else LevelRandomization.level_order_complex
+    settings_dict["decoupled_loading_zones"] = options.loading_zone_rando.value == LoadingZoneRando.option_decoupled
     if options.medal_distribution.value in (0, 4):  # pre_selected or progressive
         settings_dict["medal_cb_req"] = options.cbs_required_for_medal.value
     settings_dict["medal_requirement"] = options.jetpac_requirement.value
@@ -459,6 +480,7 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     settings_dict["cb_medal_behavior_new"] = options.medal_distribution.value
     settings_dict["half_medal_percentage"] = options.half_medal_percentage.value
     settings_dict["smaller_shops"] = options.smaller_shops.value and not hasattr(multiworld, "generation_is_fake")
+    settings_dict["free_trade_setting"] = FreeTradeSetting.all_cbs if options.free_trade_cbs.value else FreeTradeSetting.all
     settings_dict["puzzle_rando_difficulty"] = options.puzzle_rando.value
     if options.enable_cutscenes.value:
         settings_dict["more_cutscene_skips"] = ExtraCutsceneSkips.press
@@ -471,6 +493,10 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
         case _:
             settings_dict["galleon_water"] = GalleonWaterSetting.lowered
     settings_dict["no_consumable_upgrades"] = options.remove_bait_potions.value
+    settings_dict["bananaport_rando"] = BananaportRando(options.cross_map_bananaports.value)
+    settings_dict["bananaport_placement_rando"] = ShufflePortLocations(options.random_bananaport_locations.value)
+    settings_dict["warp_level_list_selected"] = [Maps[level] for level in options.bananaport_levels]
+    settings_dict["activate_all_bananaports"] = ActivateAllBananaports(options.activate_bananaports.value)
 
     # Apply switch allocation settings
     slam_map = {
@@ -490,14 +516,14 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
 
     # Apply blocker settings
     blocker_options: list[int] = [
-        options.level_blockers.value.get("level_1", 0),
-        options.level_blockers.value.get("level_2", 0),
-        options.level_blockers.value.get("level_3", 0),
-        options.level_blockers.value.get("level_4", 0),
-        options.level_blockers.value.get("level_5", 0),
-        options.level_blockers.value.get("level_6", 0),
-        options.level_blockers.value.get("level_7", 0),
-        options.level_blockers.value.get("level_8", 64),
+        generate_from_parsed_range(options.level_blockers.value.get("level_1", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_2", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_3", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_4", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_5", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_6", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_7", 0), 0, 202, random_obj),
+        generate_from_parsed_range(options.level_blockers.value.get("level_8", 64), 0, 202, random_obj),
     ]
     settings_dict["maximize_helm_blocker"] = options.maximize_level8_blocker.value
     if options.enable_chaos_blockers.value:
@@ -547,7 +573,7 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
         ItemRandoListSelected.shockwave,
     ]
     settings_dict["decouple_item_rando"] = False
-    settings_dict["filler_items_selected"] = [ItemRandoFiller.junkitem]
+    settings_dict["filler_items_selected"] = [ItemRandoFiller[filler] for filler in options.filler_items_selected]
 
     item_pool_selections = set(options.item_pool.value)
     item_pool_key_to_enums: dict[str, list[ItemRandoListSelected]] = {
@@ -894,9 +920,19 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     if options.goal in QUANTITY_GOALS.keys():
         goal_name = QUANTITY_GOALS[options.goal]
         settings_dict["win_condition_count"] = calculate_quantity(goal_name, options.goal_quantity.value, random_obj)
+    if options.goal == Goal.option_tasks:
+        tasks = build_goal_tasks(options.goal_tasks.value, random_obj)
+        if len(tasks) == 0:
+            raise OptionError("Donkey Kong 64: goal is set to tasks, but goal_tasks has no tasks.")
+        for task_index in range(8):
+            task_condition, task_count = tasks[task_index] if task_index < len(tasks) else (WinConditionComplex.inactive, 1)
+            settings_dict[f"task_{task_index + 1}_condition"] = task_condition
+            settings_dict[f"task_{task_index + 1}_count"] = task_count
     if options.goal == Goal.option_treasure_hurry:
         settings_dict.update(
             {
+                "win_condition_count": 8,
+                "win_condition_spawns_ship": True,
                 "helm_hurry": True,
                 "helmhurry_list_starting_time": 60000,
                 "helmhurry_list_golden_banana": -60,
@@ -940,11 +976,21 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
     # Apply hint settings
     if options.hint_style == 0:
         settings_dict["wrinkly_hints"] = WrinklyHints.off
+    elif options.progressive_hint_item.value:
+        # Progressive hints unlock the Wrinkly hints, so they need hint_style on
+        settings_dict["progressive_hint_item"] = ProgressiveHintItem(options.progressive_hint_item.value)
+        settings_dict["progressive_hint_count"] = options.progressive_hint_count.value
+        settings_dict["progressive_hint_algorithm"] = ProgressiveHintAlgorithm(options.progressive_hint_pace.value)
 
     # Apply minigame and bonus barrel settings
     settings_dict["minigames_list_selected"] = [MinigamesListSelected[minigame] for minigame in options.shuffled_bonus_barrels]
     settings_dict["disable_hard_minigames"] = not options.hard_minigames.value
-    settings_dict["bonus_barrel_auto_complete"] = options.auto_complete_bonus_barrels.value and options.goal.value != Goal.option_bonuses
+    settings_dict["custom_minigames_enabled"] = bool(options.custom_arcade_minigames.value)
+    settings_dict["arcade_minigame_pool_selected"] = [CustomMinigamesSelected[minigame] for minigame in options.dk_arcade_minigame_pool]
+    settings_dict["jetpac_minigame_pool_selected"] = [CustomMinigamesSelected[minigame] for minigame in options.jetpac_minigame_pool]
+    # Bonus barrels can't be auto-completed when completing them is the goal or one of the tasks
+    goal_conditions = [settings_dict["win_condition_item"]] + [settings_dict.get(f"task_{task_index}_condition") for task_index in range(1, 9)]
+    settings_dict["bonus_barrel_auto_complete"] = bool(options.auto_complete_bonus_barrels.value) and WinConditionComplex.req_bonuses not in goal_conditions
     settings_dict["helm_room_bonus_count"] = HelmBonuses(options.helm_room_bonus_count.value)
     door_item_to_key: dict[HelmDoorItem, str] = {
         HelmDoorItem.req_gb: "golden_bananas",
@@ -958,12 +1004,35 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
         HelmDoorItem.req_bean: "bean",
         HelmDoorItem.req_pearl: "pearls",
     }
+    max_values_dict: dict[str, int] = {
+        "golden_bananas": 201,
+        "blueprints": 40,
+        "company_coins": 2,
+        "keys": 8,
+        "medals": 40,
+        "crowns": 10,
+        "fairies": 20,
+        "rainbow_coins": 16,
+        "bean": 1,
+        "pearls": 5,
+    }
     settings_dict["crown_door_item"] = HelmDoorItem(options.crown_door_item.value)
+    if settings_dict["crown_door_item"] == HelmDoorItem.vanilla:
+        settings_dict["crown_door_item"] = HelmDoorItem.req_crown
+    if settings_dict["crown_door_item"] in [HelmDoorItem.easy_random, HelmDoorItem.medium_random, HelmDoorItem.hard_random]:
+        settings_dict["crown_door_item"] = random_obj.choice(list(door_item_to_key.keys()))
     crown_item_key = door_item_to_key.get(settings_dict["crown_door_item"])
-    settings_dict["crown_door_item_count"] = options.helm_door_item_count.value.get(crown_item_key, 1) if crown_item_key else 1
+    if settings_dict["crown_door_item"] != HelmDoorItem.opened:
+        settings_dict["crown_door_item_count"] = generate_from_parsed_range(options.helm_door_item_count.value.get(crown_item_key, 1), 1, max_values_dict[crown_item_key] + 1, random_obj)
+
     settings_dict["coin_door_item"] = HelmDoorItem(options.coin_door_item.value)
+    if settings_dict["coin_door_item"] == HelmDoorItem.vanilla:
+        settings_dict["coin_door_item"] = HelmDoorItem.req_companycoins
+    if settings_dict["coin_door_item"] in [HelmDoorItem.easy_random, HelmDoorItem.medium_random, HelmDoorItem.hard_random]:
+        settings_dict["coin_door_item"] = random_obj.choice(list(door_item_to_key.keys()))
     coin_item_key = door_item_to_key.get(settings_dict["coin_door_item"])
-    settings_dict["coin_door_item_count"] = options.helm_door_item_count.value.get(coin_item_key, 1) if coin_item_key else 1
+    if settings_dict["coin_door_item"] != HelmDoorItem.opened:
+        settings_dict["coin_door_item_count"] = generate_from_parsed_range(options.helm_door_item_count.value.get(coin_item_key, 1), 1, max_values_dict[coin_item_key] + 1, random_obj)
 
     if hasattr(multiworld, "generation_is_fake"):
         if hasattr(multiworld, "re_gen_passthrough"):
@@ -971,6 +1040,20 @@ def fillsettings(options: DK64Options, multiworld: MultiWorld, random_obj: Rando
                 passthrough = multiworld.re_gen_passthrough["Donkey Kong 64"]
                 settings_dict["bonus_barrel_auto_complete"] = passthrough["Autocomplete"]
                 settings_dict["helm_room_bonus_count"] = HelmBonuses(passthrough["HelmBarrelCount"])
+                settings_dict["bananaport_rando"] = BananaportRando[passthrough["BananaportRando"]]
+                settings_dict["bananaport_placement_rando"] = ShufflePortLocations[passthrough["BananaportPlacementRando"]]
+                settings_dict["warp_level_list_selected"] = [Maps[level] for level in passthrough["WarpLevelListSelected"]]
+                settings_dict["activate_all_bananaports"] = ActivateAllBananaports[passthrough["ActivateAllBananaports"]]
+                # UT rerolls the YAML, so keep the goal and amounts the seed was generated with
+                if "WinConditionCount" in passthrough:
+                    settings_dict["win_condition_item"] = WinConditionComplex(passthrough["WinConditionItem"])
+                    settings_dict["win_condition_count"] = passthrough["WinConditionCount"]
+                    settings_dict["win_condition_spawns_ship"] = passthrough["WinConditionSpawnsShip"]
+                    saved_tasks = passthrough["WinConditionTasks"]
+                    for task_index in range(8):
+                        task_condition, task_count = saved_tasks[task_index] if task_index < len(saved_tasks) else (WinConditionComplex.inactive, 1)
+                        settings_dict[f"task_{task_index + 1}_condition"] = WinConditionComplex(task_condition)
+                        settings_dict[f"task_{task_index + 1}_count"] = task_count
 
     # Handle fake generation keys if needed
     if hasattr(multiworld, "generation_is_fake"):
